@@ -7,7 +7,7 @@ $root = New-TestFolder; $data = "$root\data"; [void](New-Item -ItemType Director
 $victim = Start-Process $exe '--wait' -PassThru -WindowStyle Hidden
 $a = Start-App wincore-monitor @() $data
 try {
-    if ($Shots) { Start-Sleep 12; $a.ShotHover(1050, 650, "$Shots\monitor-live.png") }
+    if ($Shots) { Start-Sleep 12; $a.Shot("$Shots\monitor-live.png") }
     $a.Press(2); Check 'lists programs' (Wait-For { $a.Rows($Programs).Count -gt 20 } 8000); if ($Shots) { Start-Sleep 2; $a.Shot("$Shots\monitor-programs.png") }
     Check 'nothing chosen, nothing to end' (-not $a.Enabled($End))
     $a.Type($Filter, 'VICTIM'); Check 'filters by name' (Wait-For { ($a.Rows($Programs) -join '|') -eq 'wincore-victim.exe' }); $a.Select($Programs, 0); Check 'can end it' (Wait-For { $a.Enabled($End) })
