@@ -79,6 +79,7 @@ private:
         }
     }
     void settingsChanged() override { backColor(); repaint(); InvalidateRect(list_, nullptr, TRUE); configure(false); }
+    void quitAsked() override { DestroyWindow(h_); }
     void hide() { if (pin_) return; ShowWindow(h_, SW_HIDE); ++ticket_; if (!background_) DestroyWindow(h_); }
 
     void loadApps() {
@@ -216,8 +217,8 @@ void SearchWindow::DwmSetWindowAttributeSafe(DWORD a, DWORD v) { DwmSetWindowAtt
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     auto args = commandArgs(); bool background = false, pin = false; std::wstring query;
     for (size_t i = 0; i < args.size(); ++i) { if (args[i] == L"--background") background = true; else if (args[i] == L"--pin") pin = true; else if (args[i] == L"--query" && i + 1 < args.size()) query = args[++i]; }
-    Handle one(CreateMutexW(nullptr, FALSE, sessionName(L"SearchProgram").c_str()));
-    if (GetLastError() == ERROR_ALREADY_EXISTS) {
+    Handle one = claimProgram(L"search");
+    if (!one) {
         if (!background) { AllowSetForegroundWindow(ASFW_ANY); SendNotifyMessageW(HWND_BROADCAST, showMessage(), 0, 0); }
         return 0;
     }

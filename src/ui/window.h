@@ -45,6 +45,7 @@ protected:
     virtual void paint(Canvas& c) { (void)c; }
     virtual void command(int id, int code, HWND from) { (void)id; (void)code; (void)from; }
     virtual void settingsChanged() {}
+    virtual void quitAsked() { PostMessageW(h_, WM_CLOSE, 0, 0); }   // when WinCore is updated, removed or closed as a whole
     virtual bool key(UINT vk) { (void)vk; return false; }  // before the focused control sees it
     virtual std::optional<LRESULT> notify(NMHDR* n) { (void)n; return {}; }
 

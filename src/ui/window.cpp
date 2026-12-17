@@ -110,6 +110,7 @@ LRESULT CALLBACK Window::proc(HWND h, UINT m, WPARAM w, LPARAM l) {
 }
 LRESULT Window::handle(UINT m, WPARAM w, LPARAM l) {
     if (m == settingsChangedMessage()) { applyLook(); settingsChanged(); return 0; }
+    if (m == quitMessage()) { quitAsked(); return 0; }
     switch (m) {
         case WM_CREATE: applyLook(); return 0;
         case kCall: {

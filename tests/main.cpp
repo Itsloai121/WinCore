@@ -13,6 +13,8 @@ std::wstring folder() { return gFolder; }
 }
 // Runs all tests whose name contains the first argument. A Debug build also fails a test that leaks memory.
 int main(int argc, char** argv) {
+    if (argc > 1 && !strcmp(argv[1], "--fail")) return 7;
+    if (argc > 1 && !strcmp(argv[1], "version")) { std::cout << wc::readFile(wc::join(wc::exeFolder(), L"version.txt")).value_or("?"); return 0; }
     if (argc > 1 && !strcmp(argv[1], "--wait")) { Sleep(60000); return 0; }   // a program for other tests to work on
     _CrtSetReportMode(_CRT_ASSERT, _CRTDBG_MODE_FILE); _CrtSetReportFile(_CRT_ASSERT, _CRTDBG_FILE_STDERR);
     _CrtSetReportMode(_CRT_WARN, _CRTDBG_MODE_FILE); _CrtSetReportFile(_CRT_WARN, _CRTDBG_FILE_STDERR);

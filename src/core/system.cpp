@@ -84,6 +84,8 @@ bool startProgram(const std::wstring& program, StartOptions o) {
 
 Handle claimProgram(const std::wstring& name) { Handle h(CreateMutexW(nullptr, FALSE, sessionName(L"Running-" + name).c_str())); if (GetLastError() == ERROR_ALREADY_EXISTS) h.reset(); return h; }
 bool programRunning(const std::wstring& name) { return (bool)Handle(OpenMutexW(SYNCHRONIZE, FALSE, sessionName(L"Running-" + name).c_str())); }
+UINT quitMessage() { static const UINT m = RegisterWindowMessageW(L"WinCore.Quit"); return m; }
+void askToQuit(DWORD pid) { EnumWindows([](HWND h, LPARAM l) -> BOOL { DWORD p = 0; GetWindowThreadProcessId(h, &p); if (p == (DWORD)l) PostMessageW(h, quitMessage(), 0, 0); return TRUE; }, (LPARAM)pid); }
 std::wstring quoteArg(std::wstring_view a) {
     if (!a.empty() && a.find_first_of(L" \t\n\v\"") == std::wstring_view::npos) return std::wstring(a);
     std::wstring r = L"\"";
