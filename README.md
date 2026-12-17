@@ -73,7 +73,19 @@ No administrator rights are needed, neither for building nor for using.
 > WinCore is not open source. Without written permission from the author you may not copy, change or share it. The exact
 > terms are in the [LICENSE](LICENSE).
 
-**1. Build it.** Unpack the source code, open PowerShell in that folder, and run:
+**1. Get it.** Open PowerShell and run this, or use the green "Code" button → "Download ZIP" and unpack it:
+
+```powershell
+git clone https://github.com/Itsloai121/WinCore.git
+```
+
+You now have a folder `WinCore`. Go into it:
+
+```powershell
+cd WinCore
+```
+
+**2. Build it:**
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\build.ps1
@@ -85,7 +97,7 @@ The programs are now in `build\bin\Release`. You can try them from there without
 build\bin\Release\wincore.exe
 ```
 
-**2. Install it for yourself** (optional). This makes a release in `dist\`, checks it, and copies it into your own user folder:
+**3. Install it for yourself** (optional). This makes a release in `dist\`, checks it, and copies it into your own user folder:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\install.ps1
