@@ -25,6 +25,8 @@ public class Drive : IDisposable {
   [DllImport("user32", CharSet = CharSet.Unicode, EntryPoint = "SendMessageTimeoutW")] static extern IntPtr SendText(IntPtr h, uint m, IntPtr w, string l, uint f, uint ms, out IntPtr r);
   [DllImport("user32", CharSet = CharSet.Unicode, EntryPoint = "SendMessageTimeoutW")] static extern IntPtr GetText(IntPtr h, uint m, IntPtr w, StringBuilder l, uint f, uint ms, out IntPtr r);
   [DllImport("user32", CharSet = CharSet.Unicode)] static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
+  [DllImport("user32")] static extern bool IsIconic(IntPtr h);
+  [DllImport("user32", CharSet = CharSet.Unicode)] static extern uint RegisterWindowMessageW(string s);
   [DllImport("user32")] static extern bool PrintWindow(IntPtr h, IntPtr dc, uint f);
   [DllImport("user32")] static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int hh, uint f);
   [DllImport("user32")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr c);
@@ -53,7 +55,7 @@ public class Drive : IDisposable {
   public bool Running { get { return WaitForSingleObject(pi.p, 0) == 258; } }
   public uint ExitCode { get { uint c; GetExitCodeProcess(pi.p, out c); return c; } }
   public bool WaitMain(int ms) { for (int i = 0; i < ms / 50 && Running; ++i) { var w = Windows(); if (w.Length > 0) { Main = w[0]; return true; } Thread.Sleep(50); } return false; }
-  public IntPtr[] Windows() { return On(() => { var v = new List<IntPtr>(); EnumDesktopWindows(desk, (h, l) => { int p; R r; GetWindowThreadProcessId(h, out p); if (p == pi.pid && IsWindowVisible(h) && GetWindowRect(h, out r) && r.r - r.l > 60 && Class1(h) != "tooltips_class32") v.Add(h); return true; }, IntPtr.Zero); return v.ToArray(); }); }
+  public IntPtr[] Windows() { return On(() => { var v = new List<IntPtr>(); EnumDesktopWindows(desk, (h, l) => { int p; R r; GetWindowThreadProcessId(h, out p); if (p == pi.pid && IsWindowVisible(h) && GetWindowRect(h, out r) && (long)(r.r - r.l) * (r.b - r.t) > 3000 && Class1(h) != "tooltips_class32") v.Add(h); return true; }, IntPtr.Zero); return v.ToArray(); }); }
   static string Class1(IntPtr h) { var s = new StringBuilder(128); GetClassNameW(h, s, 128); return s.ToString(); }
   static string Text1(IntPtr h) { IntPtr n, r; SendMessageTimeoutW(h, 14, IntPtr.Zero, IntPtr.Zero, 2, 3000, out n); var s = new StringBuilder((int)n + 2); GetText(h, 13, (IntPtr)s.Capacity, s, 2, 3000, out r); return s.ToString(); }
   public IntPtr Item(int id) { return On(() => GetDlgItem(Main, id)); }
@@ -77,6 +79,12 @@ public class Drive : IDisposable {
   public string Dialog(int ms = 5000) { for (int i = 0; i < ms / 50; ++i) { foreach (var h in Windows()) if (h != Main && On(() => Class1(h)) == "#32770") { Thread.Sleep(200); return On(() => { var s = new StringBuilder(Text1(h)); EnumChildWindows(h, (c, l) => { s.Append("|").Append(Text1(c)); return true; }, IntPtr.Zero); return s.ToString(); }); } Thread.Sleep(50); } return ""; }
   public bool Answer(int button, int ms = 5000) { for (int i = 0; i < ms / 50; ++i) { foreach (var h in Windows()) if (h != Main && On(() => Class1(h)) == "#32770") { Thread.Sleep(200); On(() => PostMessageW(h, 0x466, (IntPtr)button, IntPtr.Zero)); Thread.Sleep(300); return true; } Thread.Sleep(50); } return false; }
   public bool ShotDialog(string file) { foreach (var h in Windows()) if (h != Main && On(() => Class1(h)) == "#32770") { Save(h, file); return true; } return false; }
+  public void Click(int x, int y, bool right = false) { On(() => { var l = (IntPtr)((y << 16) | x); PostMessageW(Main, 0x200, IntPtr.Zero, l); PostMessageW(Main, right ? 0x204u : 0x201u, (IntPtr)1, l); return PostMessageW(Main, right ? 0x205u : 0x202u, IntPtr.Zero, l); }); Thread.Sleep(250); }
+  public void Tell(string message) { On(() => { uint m = RegisterWindowMessageW(message); EnumDesktopWindows(desk, (h, l) => { PostMessageW(h, m, IntPtr.Zero, IntPtr.Zero); return true; }, IntPtr.Zero); return 0; }); Thread.Sleep(600); }   // a message to every window of the test desktop
+  public R Place() { return On(() => { R r; GetWindowRect(Main, out r); return r; }); }
+  public string[] Titles() { return On(() => { var v = new List<string>(); EnumDesktopWindows(desk, (h, l) => { if (IsWindowVisible(h)) v.Add(Text1(h)); return true; }, IntPtr.Zero); return v.ToArray(); }); }
+  public bool Minimized() { return On(() => IsIconic(Main)); }
+  public void Minimize() { On(() => PostMessageW(Main, 0x112, (IntPtr)0xF020, IntPtr.Zero)); Thread.Sleep(300); }
   public void Size(int w, int h) { On(() => SetWindowPos(Main, IntPtr.Zero, 0, 0, w, h, 0x16)); Thread.Sleep(300); }
   public void Shot(string file) { Save(Main, file); }
   void Save(IntPtr h, string file) { On(() => { Save1(h, file); return 0; }); }

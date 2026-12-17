@@ -15,8 +15,8 @@
 namespace wc::monitor {
 struct MemoryNow : PROCESS_MEMORY_COUNTERS { SIZE_T privateUsage, privateWorkingSet; ULONG64 sharedCommit; };   // PROCESS_MEMORY_COUNTERS_EX2, which older SDK settings hide
 static uint64_t num(const FILETIME& f) { return (uint64_t)f.dwHighDateTime << 32 | f.dwLowDateTime; }
-Sampler::Sampler() {
-    if (PdhOpenQueryW(nullptr, 0, &query_)) { query_ = nullptr; return; }
+Sampler::Sampler(bool disks) {
+    if (!disks || PdhOpenQueryW(nullptr, 0, &query_)) { query_ = nullptr; return; }
     PDH_STATUS a = PdhAddEnglishCounterW(query_, L"\\PhysicalDisk(_Total)\\% Idle Time", 0, &idleCounter_), b = PdhAddEnglishCounterW(query_, L"\\PhysicalDisk(_Total)\\Disk Read Bytes/sec", 0, &read_), c = PdhAddEnglishCounterW(query_, L"\\PhysicalDisk(_Total)\\Disk Write Bytes/sec", 0, &write_);
     if (a || b || c) { logWarn(L"Windows gives no disk numbers ({:x})", (DWORD)(a ? a : b ? b : c)); PdhCloseQuery(query_); query_ = nullptr; }
     else PdhCollectQueryData(query_);

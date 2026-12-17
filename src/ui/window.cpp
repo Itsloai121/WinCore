@@ -336,11 +336,12 @@ int loop() {
     while (GetMessageW(&m, nullptr, 0, 0) > 0) if (!preTranslate(m)) { TranslateMessage(&m); DispatchMessageW(&m); }
     return (int)m.wParam;
 }
-int runApp(const std::wstring& program, const std::function<bool()>& open) {
+int runApp(const std::wstring& program, const std::function<bool()>& open, const std::function<void()>& close) {
     if (!startProgram(program)) return 2;
     if (FAILED(OleInitialize(nullptr))) return 3;
-    INITCOMMONCONTROLSEX c{sizeof c, ICC_STANDARD_CLASSES | ICC_LISTVIEW_CLASSES | ICC_BAR_CLASSES}; InitCommonControlsEx(&c);
+    INITCOMMONCONTROLSEX c{sizeof c, ICC_STANDARD_CLASSES | ICC_LISTVIEW_CLASSES | ICC_BAR_CLASSES | ICC_DATE_CLASSES}; InitCommonControlsEx(&c);
     int r = open() ? loop() : 1;
+    if (close) close();
     releaseDrawing(); OleUninitialize();
     logInfo(L"{} ended", program);
     return r;

@@ -24,7 +24,7 @@ const Icons::Loaded& Icons::type(const std::wstring& path, bool folder) {
 HICON Icons::file(const std::wstring& p, bool folder) { return type(p, folder).icon; }
 int Icons::systemIndex(const std::wstring& p, bool folder) { return type(p, folder).index; }
 int Icons::placeIndex(const std::wstring& p) { return get({L"l" + p, p.empty() ? L"::{20D04FE0-3AEA-1069-A2D8-08002B30309D}" : p, 4, 0, true}).index; }
-HBITMAP Icons::app(const std::wstring& id, int px) { return get({L"a" + std::to_wstring(px) + id, L"shell:AppsFolder\\" + id, 2, px}).bitmap; }
+HBITMAP Icons::app(const std::wstring& id, int px) { return get({L"a" + std::to_wstring(px) + id, id.size() > 2 && id[1] == L':' ? id : L"shell:AppsFolder\\" + id, 2, px}).bitmap; }
 HBITMAP Icons::thumbnail(const std::wstring& p, int px) { return get({L"p" + std::to_wstring(px) + p, p, 3, px}).bitmap; }
 HIMAGELIST Icons::systemImages(bool large) {
     SHFILEINFOW s{};

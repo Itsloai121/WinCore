@@ -15,7 +15,7 @@ struct Process {
 };
 class Sampler {                                      // use one from one thread; the first answers have no speeds yet
 public:
-    Sampler(); ~Sampler();
+    explicit Sampler(bool disks = true); ~Sampler();   // without disks it needs much less memory
     Sampler(const Sampler&) = delete; Sampler& operator=(const Sampler&) = delete;
     Totals totals();
     std::vector<Process> processes();

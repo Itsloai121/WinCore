@@ -77,7 +77,8 @@ private:
 };
 
 // Starts a WinCore window program: hardening, COM, controls, then the message loop until quit.
-int runApp(const std::wstring& program, const std::function<bool()>& open);
+// close runs before COM and drawing are shut down.
+int runApp(const std::wstring& program, const std::function<bool()>& open, const std::function<void()>& close = {});
 int loop();
 
 std::wstring textOf(HWND c);
