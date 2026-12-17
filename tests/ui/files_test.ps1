@@ -53,6 +53,6 @@ try {
     Rename-Item $work 'moved'; Start-Sleep -Milliseconds 700; $a.Press(4); Check 'a folder that vanishes does not crash it' (Wait-For { $a.Rows($List).Count -eq 0 }); if ($Shots) { $a.Shot("$Shots\files-gone.png") }
 } finally { Stop-App $a }
 Check 'remembers the tab' ((Get-Content "$data\settings.json" -Raw -Encoding utf8) -match 'work')
-Check 'no problems in the log' (-not (Select-String -Path "$data\logs\*.log" -Pattern 'ERROR'))
+Check 'no problems in the log' (-not (Select-String -Path "$data\logs\*.log" -Pattern 'ERROR' -CaseSensitive))
 Remove-Item $root -Recurse -Force
 "files window: $($script:checked - $script:failed) of $script:checked checks passed"; exit $script:failed

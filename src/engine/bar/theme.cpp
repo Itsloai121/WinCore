@@ -27,7 +27,7 @@ Result<Theme> fromJson(const Json& j) {
     Theme t; t.name = trim(j[L"name"].str()); if (auto bad = files::badName(t.name); !bad.empty() || t.name.size() > 60) return failWith(L"The theme needs a name that can also be a file name");
     for (auto& f : kColors) {
         auto& v = j[L"colors"][f.key]; if (v.isNull()) continue; auto s = v.str(); auto b = s.size() == 7 && s[0] == L'#' ? unhex(utf8(s.substr(1))) : std::nullopt;
-        if (!b) return failWith(std::format(L"The colour \"{}\" must look like #1A2B3C", f.key)); t.*f.at = (uint32_t)(*b)[0] << 16 | (uint32_t)(*b)[1] << 8 | (*b)[2];
+        if (!b) return failWith(std::format(L"The color \"{}\" must look like #1A2B3C", f.key)); t.*f.at = (uint32_t)(*b)[0] << 16 | (uint32_t)(*b)[1] << 8 | (*b)[2];
     }
     auto number = [&](const wchar_t* k, double lo, double hi, auto& out) { auto& v = j[k]; if (v.isNull()) return true; if (!v.isNumber() || v.number() < lo || v.number() > hi) return false; out = static_cast<std::decay_t<decltype(out)>>(v.number()); return true; };
     if (!number(L"opacity", 30, 100, t.opacity)) return failWith(L"The opacity must be between 30 and 100");

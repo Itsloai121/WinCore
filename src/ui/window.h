@@ -54,7 +54,8 @@ protected:
     HWND list(int id, DWORD style, std::initializer_list<std::pair<const wchar_t*, float>> columns);
     HWND label(int id, const wchar_t* text, bool dim = false);
     void place(HWND c, const Rect& r) const;              // 1/96 inch
-    void stretchColumn(HWND list, int column, float least) const;   // gives one column the room the others leave
+    void stretchColumn(HWND list, int column, float least, bool tight = false) const;   // gives one column the room the others leave; tight: keeps none for a scroll bar that is not there
+    void onPanel(HWND button) { buttons_[button].panel = true; }   // it stands on a "panel" area, not on the window colour
     void show(HWND c, bool on) const { ShowWindow(c, on ? SW_SHOWNA : SW_HIDE); }
     void tip(HWND c, const wchar_t* text);
     void appear(bool quiet) const;                        // quiet: without taking the keyboard, for screenshots
@@ -69,7 +70,7 @@ private:
     friend int loop();
     friend bool preTranslate(MSG& m);
     static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l);
-    struct Info { Button kind; wchar_t glyph; };
+    struct Info { Button kind; wchar_t glyph; bool panel = false; };
     std::unordered_map<HWND, Info> buttons_; std::unordered_map<HWND, bool> labels_; std::vector<HWND> edits_, lists_;
     HWND tips_ = nullptr, lastFocus_ = nullptr; HFONT font_ = nullptr; HBRUSH back_ = nullptr, panel_ = nullptr; Canvas small_;
     std::shared_ptr<Dispatcher> dispatcher_ = std::make_shared<Dispatcher>();
@@ -92,6 +93,7 @@ void tell(HWND owner, const std::wstring& title, const std::wstring& text, bool 
 struct Hotkey { UINT modifiers = 0, vk = 0; };
 std::optional<Hotkey> parseHotkey(std::wstring_view text);   // "Ctrl+Alt+F"; needs at least one of Ctrl, Alt, Win
 std::optional<std::wstring> pickFolder(HWND owner, const std::wstring& title);
+std::optional<std::wstring> pickFile(HWND owner, const std::wstring& title, const wchar_t* kind, const wchar_t* ending, const std::wstring& saveAs = {});   // saveAs: a name for a new file, else an existing one is picked
 void copyText(HWND owner, const std::wstring& s);
 // Virtual lists: the window keeps the rows, the control only asks for what is on screen.
 void setRows(HWND list, int count, bool keepPlace = true);

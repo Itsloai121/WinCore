@@ -46,7 +46,6 @@ const Json& Config::defaults() {
         s(L"game.keepAwake", true);
         s(L"game.pauseIndexing", true);
         s(L"game.calmPrograms", list({}));               // program names to give a lower priority
-        s(L"updates.allowOlder", false);
         return j;
     }();
     return d;

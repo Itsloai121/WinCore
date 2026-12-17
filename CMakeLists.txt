@@ -55,6 +55,8 @@ wincore_app(wincore-disk "WinCore Disk Space" disk disk WIN32)
 wincore_app(wincore-files "WinCore Files" files files WIN32)
 wincore_app(wincore-monitor "WinCore Monitor" monitor monitor WIN32)
 wincore_app(wincore-bar "WinCore Bar" bar bar WIN32)
+wincore_app(wincore "WinCore" wincore hub WIN32)
+target_link_libraries(wincore PRIVATE comdlg32)
 wincore_app(wincore-cli "WinCore command line" wincore cli CONSOLE)
 
 enable_testing()

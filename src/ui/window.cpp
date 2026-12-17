@@ -185,13 +185,13 @@ LRESULT Window::drawButton(NMCUSTOMDRAW* d) {
     bool hot = d->uItemState & CDIS_HOT, down = d->uItemState & CDIS_SELECTED, off = d->uItemState & CDIS_DISABLED, on = checked(h);
     bool focus = (d->uItemState & CDIS_FOCUS) && !(SendMessageW(h_, WM_QUERYUISTATE, 0, 0) & UISF_HIDEFOCUS);
     auto& c = small_; auto& p = colors_; auto t = textOf(h);
-    c.begin(r.right, r.bottom, scale_, background_);
-    Rect a{0, 0, c.width(), c.height()}; Color fg = off ? mix(p.dim, background_, .4f) : p.text; Font f; f.size = 13;
+    const Color back = i.panel ? p.panel : background_; c.begin(r.right, r.bottom, scale_, back);
+    Rect a{0, 0, c.width(), c.height()}; Color fg = off ? mix(p.dim, back, .4f) : p.text; Font f; f.size = 13;
     if (i.kind == Button::Toggle) {
         Rect sw{a.right() - 42, a.y + (a.h - 20) / 2, 40, 20};
         c.fill(sw, off ? p.border : on ? p.accent : hot ? p.hot : p.control, 10);
         if (!on || p.contrast) c.frame(sw, p.contrast ? p.text : p.dim, 1, 10);
-        float k = on ? sw.right() - 16 : sw.x + 4; c.fill({k, sw.y + 4, 12, 12}, off ? background_ : on ? p.onAccent : p.dim, 6);
+        float k = on ? sw.right() - 16 : sw.x + 4; c.fill({k, sw.y + 4, 12, 12}, off ? back : on ? p.onAccent : p.dim, 6);
         c.text(t, {a.x + 2, a.y, a.w - 52, a.h}, f, fg);
     } else if (i.kind == Button::Tab) {
         if (on || hot || down) c.fill(a, on ? p.selection : p.hot, 6);
@@ -243,8 +243,8 @@ HWND Window::list(int id, DWORD style, std::initializer_list<std::pair<const wch
     return h;
 }
 void Window::place(HWND c, const Rect& r) const { SetWindowPos(c, nullptr, px(r.x), px(r.y), px(r.w), px(r.h), SWP_NOZORDER | SWP_NOACTIVATE); }
-void Window::stretchColumn(HWND l, int col, float least) const {
-    RECT r; GetWindowRect(l, &r); int rest = r.right - r.left - GetSystemMetricsForDpi(SM_CXVSCROLL, (UINT)std::lround(96 * scale_)) - px(2), n = Header_GetItemCount(ListView_GetHeader(l));
+void Window::stretchColumn(HWND l, int col, float least, bool tight) const {
+    RECT r; GetWindowRect(l, &r); int rest = r.right - r.left - (tight && ListView_GetItemCount(l) <= ListView_GetCountPerPage(l) ? 0 : GetSystemMetricsForDpi(SM_CXVSCROLL, (UINT)std::lround(96 * scale_))) - px(2), n = Header_GetItemCount(ListView_GetHeader(l));
     for (int i = 0; i < n; ++i) if (i != col) rest -= ListView_GetColumnWidth(l, i);
     if (int w = std::max(rest, px(least)); w != ListView_GetColumnWidth(l, col)) ListView_SetColumnWidth(l, col, w);
 }
@@ -272,6 +272,13 @@ void tell(HWND owner, const std::wstring& title, const std::wstring& text, bool 
 void Window::appear(bool quiet) const {
     if (quiet) { SetWindowLongPtrW(h_, GWL_EXSTYLE, GetWindowLongPtrW(h_, GWL_EXSTYLE) | WS_EX_NOACTIVATE); ShowWindow(h_, SW_SHOWNOACTIVATE); }
     else { ShowWindow(h_, SW_SHOW); SetForegroundWindow(h_); }
+}
+std::optional<std::wstring> pickFile(HWND owner, const std::wstring& title, const wchar_t* kind, const wchar_t* ending, const std::wstring& saveAs) {
+    ComPtr<IFileDialog> d; DWORD o = 0; ComPtr<IShellItem> i; ComMem p; auto all = std::wstring(L"*.") + ending; COMDLG_FILTERSPEC f{kind, all.c_str()};
+    if (FAILED(CoCreateInstance(saveAs.empty() ? CLSID_FileOpenDialog : CLSID_FileSaveDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&d)))) return {};
+    d->GetOptions(&o); d->SetOptions(o | FOS_FORCEFILESYSTEM); d->SetTitle(title.c_str()); d->SetFileTypes(1, &f); d->SetDefaultExtension(ending); if (!saveAs.empty()) d->SetFileName(saveAs.c_str());
+    if (FAILED(d->Show(owner)) || FAILED(d->GetResult(&i)) || FAILED(i->GetDisplayName(SIGDN_FILESYSPATH, p.put()))) return {};
+    return p.get();
 }
 std::optional<std::wstring> pickFolder(HWND owner, const std::wstring& title) {
     ComPtr<IFileOpenDialog> d; DWORD o = 0; ComPtr<IShellItem> i; ComMem p;

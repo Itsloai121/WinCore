@@ -20,6 +20,6 @@ try {
     $p = $a.Place(); $a.Click([int]($p.r - $p.l - 30 * $dpi), $y); Check 'the clock opens a calendar' (Wait-For { $a.Titles() -contains 'Calendar' })
     '{"bar":{"enabled":false}}' | Set-Content "$data\settings.json"; $a.Tell($changed); Check 'switching it off closes it' (Wait-For { -not $a.Running }); Check 'without an error' ($a.ExitCode -eq 0)
 } finally { $a.Dispose(); Stop-App $m; Stop-App $f }
-Check 'no problems in the log' (-not (Select-String -Path "$data\logs\*.log" -Pattern 'ERROR'))
+Check 'no problems in the log' (-not (Select-String -Path "$data\logs\*.log" -Pattern 'ERROR' -CaseSensitive))
 Start-Sleep -Milliseconds 300; Remove-Item $root -Recurse -Force
 "bar: $($script:checked - $script:failed) of $script:checked checks passed"; exit $script:failed

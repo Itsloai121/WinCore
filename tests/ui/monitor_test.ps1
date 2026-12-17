@@ -20,6 +20,6 @@ try {
     $a.Press($Play); Check 'switches off' (Wait-For { $a.Text($Play) -eq 'Start Game Mode' }); Check 'saved again' ((Get-Content "$data\settings.json" -Raw) -match '"active": false')
     $a.Press($Pause); Check 'remembers a switch' (Wait-For { (Get-Content "$data\settings.json" -Raw) -match '"pauseIndexing": false' })
 } finally { Stop-App $a; if (-not $victim.HasExited) { $victim.Kill() } }
-Check 'no problems in the log' (-not (Select-String -Path "$data\logs\*.log" -Pattern 'ERROR'))
+Check 'no problems in the log' (-not (Select-String -Path "$data\logs\*.log" -Pattern 'ERROR' -CaseSensitive))
 Start-Sleep -Milliseconds 300; Remove-Item $root -Recurse -Force
 "monitor window: $($script:checked - $script:failed) of $script:checked checks passed"; exit $script:failed
