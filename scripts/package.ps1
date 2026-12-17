@@ -10,7 +10,7 @@ try {
     if ($git -and (git status --porcelain) -and -not $AllowChanges) { throw 'There are changes that are not committed. A release must match a commit (-AllowChanges for a trial).' }
     if ($SignWith -and -not $UpdateKey) { throw 'An update package is of no use to programs without -UpdateKey.' }
     $version = [regex]::Match((Get-Content CMakeLists.txt -Raw), 'project\(WinCore VERSION ([\d.]+)').Groups[1].Value
-    # The time of the commit, so the same source always gives the same ZIP. Git writes it into source-date.txt when it makes the source ZIP.
+    # The files carry the time of the commit, not of the build. (The ZIP still differs by a few bytes: tar also notes when it read them.) Git writes it into source-date.txt when it makes the source ZIP.
     $date = [DateTimeOffset]::FromUnixTimeSeconds([long]$(if ($git) { git log -1 --format=%ct } else { Get-Content "$PSScriptRoot\source-date.txt" })).UtcDateTime
     if (-not (Test-Path (Join-Path $Tools 'deps\Release\libarchive-3.8.11.done'))) { & "$PSScriptRoot\get-deps.ps1" -Config Release }
     $build = Join-Path $Root 'build\release'
