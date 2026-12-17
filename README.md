@@ -169,7 +169,7 @@ It first puts back what it changed in Windows, then removes its files.
 ### The big picture
 
 ```mermaid
-flowchart LR
+flowchart TD
     U["You change a setting"] --> C["Control center"]
     C --> S[("settings.json<br>+ 10 backups")]
     S --> P["Bar, Search, Files,<br>Monitor, Disk Space"]
