@@ -43,9 +43,11 @@ Status verify(const std::wstring& folder, const Manifest& m, bool nothingElse) {
 }
 std::string updateKey() { return WINCORE_UPDATE_KEY; }
 std::wstring fingerprint(const std::string& k) { if (k.empty()) return L"none"; auto h = wide(sha256(k)).substr(0, 16); return std::format(L"{} {} {} {}", h.substr(0, 4), h.substr(4, 4), h.substr(8, 4), h.substr(12, 4)); }
-Status makeUpdate(const std::wstring& folder, const std::wstring& file, const std::string& key) {
+Status makeUpdate(const std::wstring& folder, const std::wstring& file, const std::string& key, const std::string& publicKey) {
     auto t = readFile(join(folder, kManifest), 4 << 20); if (!t) return std::unexpected(t.error()); auto m = read(*t); if (!m) return std::unexpected(m.error()); if (auto r = verify(folder, *m, true); !r) return r;
-    auto s = sign(signedText(*t), key); if (!s) return std::unexpected(s.error()); if (auto r = writeFileAtomic(join(folder, kSignature), *s); !r) return r; ScopeExit tidy([&] { DeleteFileW(join(folder, kSignature).c_str()); });
+    auto s = sign(signedText(*t), key); if (!s) return std::unexpected(s.error());
+    if (!publicKey.empty() && !verifySignature(signedText(*t), *s, publicKey)) return failWith(L"This secret key does not belong to the update key built into the program, so no copy of WinCore would accept the package");
+    if (auto r = writeFileAtomic(join(folder, kSignature), *s); !r) return r; ScopeExit tidy([&] { DeleteFileW(join(folder, kSignature).c_str()); });
     std::vector<std::wstring> items; listFolder(folder, [&](const DirEntry& d) { items.push_back(join(folder, d.name)); return true; }); files::CopyProgress p; std::atomic<bool> stop{false}; auto zip = file + L".zip"; DeleteFileW(zip.c_str());
     if (auto r = files::createArchive(zip, items, p, stop); !r.ok()) { DeleteFileW(zip.c_str()); return r.failed.empty() ? failWith(L"The package could not be written") : Status(std::unexpected(r.failed[0].error)); }
     return MoveFileExW(zip.c_str(), file.c_str(), MOVEFILE_REPLACE_EXISTING) ? Status{} : fail(L"The package could not be given its name");

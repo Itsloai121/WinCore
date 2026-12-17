@@ -10,11 +10,11 @@ public class Win {
  [StructLayout(LayoutKind.Sequential)] public struct R { public int l, t, r, b; public override string ToString() { return l + "," + t + "," + r + "," + b; } }
  [StructLayout(LayoutKind.Sequential)] public struct AB { public int cb; public IntPtr h; public uint m, e; public R rc; public IntPtr l; }
  [DllImport("user32")] static extern bool SystemParametersInfoW(uint a, uint b, ref R r, uint f); [DllImport("user32")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr c); [DllImport("shell32")] static extern IntPtr SHAppBarMessage(uint m, ref AB d);
- [DllImport("user32")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32")] static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l); [DllImport("user32")] static extern uint GetWindowThreadProcessId(IntPtr h, out int p); [DllImport("user32")] static extern IntPtr GetDlgItem(IntPtr h, int i);
+ [DllImport("user32")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32")] static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l); [DllImport("user32")] static extern uint GetWindowThreadProcessId(IntPtr h, out int p); [DllImport("user32", CharSet = CharSet.Unicode)] static extern int GetWindowTextW(IntPtr h, StringBuilder s, int n);
  delegate bool E(IntPtr h, IntPtr l); [DllImport("user32")] static extern bool EnumWindows(E e, IntPtr l);
  public static string Area() { SetThreadDpiAwarenessContext((IntPtr)(-4)); var r = new R(); SystemParametersInfoW(0x30, 0, ref r, 0); return r.ToString(); }
  public static bool AutoHide() { var d = new AB(); d.cb = Marshal.SizeOf(d); return ((long)SHAppBarMessage(4, ref d) & 1) != 0; }
- public static bool Press(int pid, int id) { bool done = false; EnumWindows((h, l) => { int p; GetWindowThreadProcessId(h, out p); var c = p == pid ? GetDlgItem(h, id) : IntPtr.Zero; if (c != IntPtr.Zero) { PostMessageW(h, 0x111, (IntPtr)id, c); done = true; } return true; }, IntPtr.Zero); return done; }
+ public static bool Press(int pid, int id) { bool done = false; EnumWindows((h, l) => { int p; GetWindowThreadProcessId(h, out p); var t = new StringBuilder(64); GetWindowTextW(h, t, 64); if (p == pid && t.ToString() == "WinCore") { PostMessageW(h, 0x111, (IntPtr)id, IntPtr.Zero); done = true; } return true; }, IntPtr.Zero); return done; }
 }
 '@
 function Check([string]$What, $Ok) { $script:n++; if ($Ok) { "ok      $What" } else { $script:failed++; "FAILED  $What" } }
@@ -31,7 +31,8 @@ try {
     [void](New-Item -ItemType Directory $data -Force); '{"bar":{"enabled":true,"hideWindowsTaskbar":true},"search":{"enabled":true,"folders":["' + $Dist.Replace('\', '\\') + '"]}}' | Set-Content "$data\settings.json"
     $front = [Win]::GetForegroundWindow(); Start-Process "$app\wincore.exe" '--background'; Check 'the bar starts' (Wait-For { (Programs wincore-bar).Count -eq 1 }); Check 'the search starts' (Wait-For { (Programs wincore-search).Count -eq 1 }); Check "Windows' taskbar hides itself" (Wait-For { [Win]::AutoHide() }); Start-Sleep 2
     Check "windows make room: $([Win]::Area())" ([Win]::Area() -ne $before.'space for windows'); Check 'the keyboard stays where it was' ($front -eq [Win]::GetForegroundWindow()); $hub = Programs wincore
-    [void][Win]::Press($hub[0].Id, 91); Check 'start with Windows can be switched on' (Wait-For { (Get-Item 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run').GetValue('WinCore') } 5); $c = & "$app\wincore-cli.exe" changes; Check "both changes are written down: $($c -join ' / ')" (@($c).Count -eq 2)
+    [void][Win]::Press($hub[0].Id, 91)   # its switch on the page General; in the background the window has no buttons yet
+    Check 'start with Windows can be switched on' (Wait-For { (Get-Item 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run').GetValue('WinCore') } 5); $c = & "$app\wincore-cli.exe" changes; Check "both changes are written down: $($c -join ' / ')" (@($c).Count -eq 2)
     & "$app\wincore-cli.exe" restore | Out-Null; Check 'one command brings the Windows desktop back' (Wait-For { -not [Win]::AutoHide() -and [Win]::Area() -eq $before.'space for windows' -and (Programs wincore-bar).Count -eq 0 })
     '{"bar":{"enabled":true,"hideWindowsTaskbar":true},"search":{"enabled":true,"folders":["' + $Dist.Replace('\', '\\') + '"]}}' | Set-Content "$data\settings.json"; & $cli install --yes | Out-Null; Check 'installing over a running WinCore' ($LASTEXITCODE -eq 0 -and (Programs wincore*).Count -eq 0); Check 'your settings are kept' ((Get-Content "$data\settings.json" -Raw) -match 'hideWindowsTaskbar')
     Start-Process "$app\wincore.exe" '--background'; [void](Wait-For { (Programs wincore-bar).Count -eq 1 }); Start-Sleep 2

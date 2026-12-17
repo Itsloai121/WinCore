@@ -16,7 +16,7 @@ inline constexpr wchar_t kManifest[] = L"manifest.json", kSignature[] = L"manife
 
 std::string updateKey();                          // the public key built into this program; empty: updates are refused
 std::wstring fingerprint(const std::string& publicKey);   // short form for comparing by eye
-Status makeUpdate(const std::wstring& folder, const std::wstring& file, const std::string& privateKey);
+Status makeUpdate(const std::wstring& folder, const std::wstring& file, const std::string& privateKey, const std::string& publicKey = {});   // with a public key: refuses when the two do not belong together
 Result<Manifest> inspectUpdate(const std::wstring& file, const std::string& publicKey);   // the signature is good; the files are not checked yet
 Result<Manifest> unpackUpdate(const std::wstring& file, const std::string& publicKey, const std::wstring& toNewFolder);   // signature, names, sizes and hashes are good
 }

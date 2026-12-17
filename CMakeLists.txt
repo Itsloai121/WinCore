@@ -13,6 +13,10 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
 # The public half of the key that signs updates (hex). Empty: this build refuses every update package.
 set(WINCORE_UPDATE_KEY "" CACHE STRING "Public key for update packages")
+string(LENGTH "${WINCORE_UPDATE_KEY}" KEY_LENGTH)
+if(WINCORE_UPDATE_KEY AND NOT (KEY_LENGTH EQUAL 144 AND WINCORE_UPDATE_KEY MATCHES "^[0-9a-f]+$"))
+  message(FATAL_ERROR "WINCORE_UPDATE_KEY is not a public key. It has 144 characters, 0-9 and a-f, as wincore-cli keygen prints it.")
+endif()
 
 add_compile_definitions(UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX STRICT _WIN32_WINNT=0x0A00 NTDDI_VERSION=0x0A00000C
   WINCORE_VERSION="${PROJECT_VERSION}" WINCORE_UPDATE_KEY="${WINCORE_UPDATE_KEY}")
