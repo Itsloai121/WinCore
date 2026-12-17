@@ -54,6 +54,6 @@ wincore_app(wincore-bar "WinCore Bar" bar bar WIN32)
 
 enable_testing()
 file(GLOB TESTS CONFIGURE_DEPENDS tests/*.cpp tests/*.h)
-add_executable(tests ${TESTS} src/apps/files/exchange.cpp)   # the parts of the windows that can be tested without one
+add_executable(tests ${TESTS} src/apps/files/exchange.cpp src/apps/app.manifest)   # the parts of the windows that can be tested without one
 target_link_libraries(tests PRIVATE ui)
 add_test(NAME all COMMAND tests)
