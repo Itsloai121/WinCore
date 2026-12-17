@@ -76,3 +76,12 @@ TEST(setup_copy_deletes_itself) {
     auto count = [] { wchar_t t[MAX_PATH + 1]; GetTempPathW(MAX_PATH + 1, t); int n = 0; listFolder(t, [&](const DirEntry& d) { n += istarts(d.name, L"wincore-setup-"); return true; }); return n; };
     int before = count(); CHECK_OK(runFromCopy({L"version"}, false)); CHECK_EQ(count(), before + 1); for (int i = 0; i < 200 && count() > before; ++i) Sleep(50); CHECK_EQ(count(), before);
 }
+TEST(setup_removes_only_its_own_settings) {   // somebody may have pointed WINCORE_DATA_DIR at a folder with other things in it
+    auto p = places(); CHECK_OK(install(release(L"1.0.0"), p, quiet)); CHECK_OK(Config::set(L"bar.size", 50)); auto mine = join(dataDir(), L"thesis.docx"), folder = join(dataDir(), L"Photos"); CHECK_OK(writeFileAtomic(mine, "mine")); CHECK_OK(makeFolders(folder)); CHECK_OK(writeFileAtomic(join(folder, L"a.jpg"), "mine"));
+    auto theme = join(dataDir(), L"themes\\x.json"); CHECK_OK(makeFolders(parentOf(theme))); CHECK_OK(writeFileAtomic(theme, "{}")); auto half = join(dataDir(), L"settings.json.12.34.tmp"); CHECK_OK(writeFileAtomic(half, "x")); auto r = uninstall(p, true, quiet); REQUIRE(r); CHECK(!exists(half)); CHECK(exists(mine)); CHECK(exists(join(folder, L"a.jpg"))); CHECK(!exists(Config::file())); CHECK(!exists(theme)); CHECK(!exists(join(dataDir(), L"backups")));
+    DeleteFileW(mine.c_str()); (void)removeTree(folder); (void)makeFolders(dataDir()); CHECK_OK(Config::reset()); RegDeleteTreeW(HKEY_CURRENT_USER, L"Software\\WinCoreTests");
+}
+TEST(setup_ignores_planted_libraries) {   // a download folder can hold a file with the name of a Windows library
+    auto f = test::folder(), exe = join(f, L"wincore-planted.exe"); CHECK_OK(writeFileAtomic(exe, *readFile(exePath()))); for (auto n : {L"dwmapi.dll", L"uxtheme.dll", L"wtsapi32.dll"}) CHECK_OK(writeFileAtomic(join(f, n), "not a library"));
+    auto p = runProgram(exe, {L"version"}, CREATE_NO_WINDOW); REQUIRE(p); DWORD code = 99; if (WaitForSingleObject(p->get(), 5000) != WAIT_OBJECT_0) TerminateProcess(p->get(), 98); WaitForSingleObject(p->get(), 2000); GetExitCodeProcess(p->get(), &code); CHECK_EQ(code, 0u);
+}

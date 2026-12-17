@@ -160,3 +160,10 @@ TEST(ending_a_program) {
     CHECK_OK(programs::end(GetProcessId(p->get())));
     CHECK_EQ(WaitForSingleObject(p->get(), 0), (DWORD)WAIT_OBJECT_0);
 }
+// The command that gets administrator rights, tried here without them on a program of our own.
+TEST(ending_with_windows_own_tool) {
+    auto odd = join(test::folder(), L"we & you (2) \x0645.exe"); CHECK_OK(writeFileAtomic(odd, *readFile(exePath()))); auto p = runProgram(odd, {L"--wait"}, CREATE_NO_WINDOW); REQUIRE(p); DWORD pid = GetProcessId(p->get());
+    auto run = [](const programs::Command& c) { CHECK(isInside(c.tool, knownFolder(FOLDERID_System))); STARTUPINFOW si{sizeof si}; PROCESS_INFORMATION pi{}; auto line = quoteArg(c.tool) + L" " + c.args; CHECK(CreateProcessW(c.tool.c_str(), line.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)); Handle h(pi.hProcess), t(pi.hThread); WaitForSingleObject(h.get(), 15000); };
+    run(programs::endCommand(pid, L"other.exe")); CHECK_EQ(WaitForSingleObject(p->get(), 300), (DWORD)WAIT_TIMEOUT);   // the number belongs to another program by now
+    run(programs::endCommand(pid, nameOf(odd))); CHECK_EQ(WaitForSingleObject(p->get(), 3000), (DWORD)WAIT_OBJECT_0); TerminateProcess(p->get(), 0);
+}

@@ -25,7 +25,7 @@ WinRust was used only for its public documentation and bug reports. No WinRust c
 | `wincore-files.exe` | File manager | No |
 | `wincore-monitor.exe` | System monitor, startup apps, Game Mode | No |
 | `wincore-disk.exe` | Disk analyzer | No |
-| `wincore-cli.exe` | Install, uninstall, restore, update, diagnostics, short elevated helper | No |
+| `wincore-cli.exe` | Install, uninstall, restore, update, diagnostics | No |
 
 ## Libraries and their jobs
 
@@ -36,7 +36,7 @@ and the search pipe (current user only, no network access).
 
 ## Rules every part follows
 
-1. No administrator rights by default. The only elevated code is `wincore-cli.exe`, for one named action, then it exits.
+1. No administrator rights by default. Nothing of WinCore is ever elevated; ending an administrator's program is done by Windows' own `taskkill.exe`.
 2. Any change to Windows is written to the journal with its old value *before* it is made. Restore undoes it, but leaves a
    value alone if something else has changed it since.
 3. Nothing touches Defender, HVCI, Secure Boot, the firewall, UAC, services, boot settings or built-in apps.

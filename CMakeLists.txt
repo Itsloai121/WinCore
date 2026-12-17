@@ -18,7 +18,8 @@ add_compile_definitions(UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX STRICT _WI
   WINCORE_VERSION="${PROJECT_VERSION}" WINCORE_UPDATE_KEY="${WINCORE_UPDATE_KEY}")
 # Warnings are errors. /Brepro leaves out timestamps, so the same source gives the same program.
 add_compile_options(/W4 /WX /utf-8 /permissive- /MP /guard:cf /Zc:__cplusplus /Brepro "$<$<CONFIG:Release>:/O2;/Gy;/Gw;/GL>" "$<$<CONFIG:Debug>:/RTC1>")
-add_link_options(/guard:cf /CETCOMPAT /DYNAMICBASE /HIGHENTROPYVA /NXCOMPAT /Brepro "$<$<CONFIG:Release>:/LTCG;/OPT:REF;/OPT:ICF;/INCREMENTAL:NO>")
+# DEPENDENTLOADFLAG: Windows' libraries only from System32, also before the program's first line runs.
+add_link_options(/DEPENDENTLOADFLAG:0x800 /guard:cf /CETCOMPAT /DYNAMICBASE /HIGHENTROPYVA /NXCOMPAT /Brepro "$<$<CONFIG:Release>:/LTCG;/OPT:REF;/OPT:ICF;/INCREMENTAL:NO>")
 
 set(DEPS ${CMAKE_SOURCE_DIR}/.tools/deps)
 include_directories(src)

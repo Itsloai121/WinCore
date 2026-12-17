@@ -7,9 +7,10 @@ is named, so you can check it instead of believing it.
 
 | Promise | How | Checked by |
 |---|---|---|
-| No administrator rights in normal use | The manifest of every program says `asInvoker`. One thing can ask for rights: ending a program that runs as administrator. Windows shows its own question, then `wincore-cli end <number> <start time>` ends that one program and exits. | `monitor_test.ps1` |
+| No administrator rights in normal use | The manifest of every program says `asInvoker`. One thing can ask for rights: ending a program that runs as administrator. Windows shows its own question, then Windows' own `taskkill.exe` ends that one program. No file of WinCore ever gets these rights, because WinCore lies in your user folder, where malware could have changed it. | `ending_with_windows_own_tool` |
 | No network use | There is no network code and no network library in the build. | `git grep -iE "winhttp\|wininet\|ws2_32\|WSAStartup" src CMakeLists.txt` finds nothing |
 | Every change to Windows can be undone | The journal (`changes.json`) writes the old value down *before* a change is made. | `journal_*` tests, also after a crash in the middle |
+| Removing WinCore removes only WinCore | Program files are deleted by the list of the release, settings by their names. Everything else in these folders stays. | `setup_install_and_remove`, `setup_removes_only_its_own_settings` |
 | Undo never destroys somebody else's change | A value that is no longer what WinCore set is left alone and reported. | `journal_*` |
 | Registry changes only for you | The journal can only write below `HKEY_CURRENT_USER`. | `journal_*` |
 | Windows protections stay on | No code touches Defender, Memory Integrity, Secure Boot, the firewall, UAC, services, drivers or start-up (boot) settings. Security programs cannot be ended from WinCore. | `ending_a_program` |
@@ -49,7 +50,7 @@ before you give it to anyone.
 
 ## Protection inside the programs
 
-- Libraries are loaded only from Windows' own System32, never from the current folder or the network.
+- Libraries are loaded only from Windows' own System32, from the first moment on. A fake `dwmapi.dll` next to a program in your Downloads folder is ignored (`setup_ignores_planted_libraries`).
 - Built with Control Flow Guard, shadow stacks (CET), DEP and address randomisation. A damaged heap ends the program.
 - Programs talk over a pipe that only your own account on this computer can open.
 - All files that come from outside (settings, themes, archives, updates, the saved index) are treated as hostile: sizes are

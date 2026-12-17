@@ -54,9 +54,6 @@ static int run(std::vector<std::wstring> a) {
     if (cmd == L"undo") { auto u = journal::undo(a.size() > 1 ? a[1] : L""); out(std::format(L"{} put back, {} left alone because something else changed them, {} failed", u.restored, u.leftAlone, u.failed)); for (auto& n : u.notes) out(L"Note: " + n); return u.failed ? 1 : 0; }
     if (cmd == L"check") { bool ok = true; for (auto& c : hub::compatibility()) { out(std::format(L"{} {}: {}", c.ok ? L"[ok]" : L"[!!]", c.what, c.found)); ok &= c.ok; } return ok ? 0 : 1; }
     if (cmd == L"report") { auto t = hub::report(); if (a.size() < 2) { out(t); return 0; } auto f = fullPath(a[1]); return finish(writeFileAtomic(f, "\xEF\xBB\xBF" + utf8(t)), L"Report saved to " + f); }
-    if (cmd == L"end" && a.size() == 3) {
-        DWORD pid = (DWORD)_wtoi(a[1].c_str()); if (programs::startedAt(pid) != a[2]) return 2;   // another program has this number now
-        auto r = programs::end(pid); if (!r) logWarn(L"Program {} was not ended: {}", pid, r.error().text()); return r ? 0 : 1; }
     if (cmd == L"install") { auto m = setup::load(exeFolder()); if (!m) return finish(std::unexpected(m.error()), L""); if (!sure(yes, std::format(L"Install WinCore {} in {} for you only?", m->version, places.app))) return 3; auto r = setup::install(exeFolder(), places, say); int code = finish(r, std::format(L"WinCore {} is installed. You find it in the Start menu.", m->version)); if (r && start) (void)runProgram(join(places.app, setup::kMain), {}); return code; }
     if (cmd == L"verify") { auto m = setup::load(places.app); if (!m) return finish(failWith(L"WinCore is not installed"), L""); return finish(setup::verify(places.app, *m, false), std::format(L"All {} files of version {} are unchanged.", m->files.size(), m->version)); }
     if (cmd == L"update" && a.size() == 2) {

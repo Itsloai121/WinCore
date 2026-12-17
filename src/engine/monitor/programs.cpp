@@ -51,14 +51,15 @@ std::wstring startedAt(DWORD pid) {
     Handle p(OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid)); FILETIME c, x, y, z;
     return p && GetProcessTimes(p.get(), &c, &x, &y, &z) ? std::format(L"{:08x}{:08x}", c.dwHighDateTime, c.dwLowDateTime) : L"";
 }
+Command endCommand(DWORD pid, const std::wstring& name) { wchar_t s[MAX_PATH]; GetSystemDirectoryW(s, MAX_PATH); return {join(s, L"taskkill.exe"), std::format(L"/F /PID {} /FI {}", pid, quoteArg(L"IMAGENAME eq " + name))}; }
 Status endAsAdministrator(HWND owner, DWORD pid) {
     if (auto r = canEnd(pid); !r) return r;
-    auto when = startedAt(pid); if (when.empty()) return failWith(L"The program has already ended");
-    auto helper = join(exeFolder(), L"wincore-cli.exe"); if (!exists(helper)) return failWith(L"The helper program wincore-cli.exe is missing");
-    SHELLEXECUTEINFOW s{sizeof s}; auto args = std::format(L"end {} {}", pid, when); s.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC; s.hwnd = owner; s.lpVerb = L"runas"; s.lpFile = helper.c_str(); s.lpParameters = args.c_str(); s.nShow = SW_HIDE;
+    auto when = startedAt(pid); std::wstring name; for (auto& p : running()) if (p.pid == pid) name = p.name; if (when.empty() || name.empty()) return failWith(L"The program has already ended");
+    auto c = endCommand(pid, name); SHELLEXECUTEINFOW s{sizeof s}; s.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC; s.hwnd = owner; s.lpVerb = L"runas"; s.lpFile = c.tool.c_str(); s.lpParameters = c.args.c_str(); s.nShow = SW_HIDE;
     if (!ShellExecuteExW(&s)) return fail(L"Administrator rights were not given");
-    Handle h(s.hProcess); DWORD code = 1; WaitForSingleObject(h.get(), 10000); GetExitCodeProcess(h.get(), &code);
-    if (code) return failWith(L"Windows did not let WinCore end this program, not even as administrator");
-    return {};
+    Handle h(s.hProcess); if (h) WaitForSingleObject(h.get(), 10000);
+    for (int i = 0; i < 20 && startedAt(pid) == when; ++i) Sleep(100);
+    if (startedAt(pid) == when) return failWith(L"Windows did not let WinCore end this program, not even as administrator");
+    logInfo(L"Ended program {} as administrator", pid); return {};
 }
 }

@@ -91,12 +91,20 @@ static void removeListed(const std::wstring& folder, Removed& r) {   // only fil
     if (auto m = load(folder)) { for (auto& f : m->files) { auto at = longPath(join(folder, f.name)); if (DeleteFileW(at.c_str())) ++r.files; else if (GetLastError() != ERROR_FILE_NOT_FOUND) r.notes.push_back(std::format(L"{} could not be deleted", f.name)); } DeleteFileW(longPath(join(folder, kManifest)).c_str()); for (auto& f : m->files) for (auto d = parentOf(join(folder, f.name)); isInside(d, folder) && !iequals(d, folder); d = parentOf(d)) RemoveDirectoryW(longPath(d).c_str()); }
     if (!RemoveDirectoryW(longPath(folder).c_str()) && exists(folder)) listFolder(folder, [&](const DirEntry& d) { r.left.push_back(join(folder, d.name)); return r.left.size() < 20; });
 }
+// Only what WinCore writes there. WINCORE_DATA_DIR can point to a folder that holds other things too.
+static void removeSettings(Removed& r) {
+    auto d = dataDir(); for (auto* f : {L"backups", L"crashes", L"logs", L"opened", L"themes"}) if (auto t = removeTree(join(d, f)); !t) r.notes.push_back(std::format(L"{} could not be deleted: {}", f, t.error().text()));
+    std::vector<std::wstring> own; listFolder(d, [&](const DirEntry& e) { if (!e.folder()) for (auto* f : {L"settings.json", L"changes.json", L"game.json", L"starts.json", L"search.idx", L"probe.tmp"}) if (istarts(e.name, f)) own.emplace_back(e.name); return true; });   // also "settings.json.123.tmp" after a crash
+    for (auto& f : own) if (!DeleteFileW(longPath(join(d, f)).c_str()) && GetLastError() != ERROR_FILE_NOT_FOUND) r.notes.push_back(std::format(L"{} could not be deleted", f));
+    RemoveDirectoryW(longPath(join(d, L"startup-off")).c_str());   // startup files that are still parked there belong to the user
+    if (!RemoveDirectoryW(longPath(d).c_str()) && exists(d)) r.notes.push_back(d + L" stays, because it holds files that are not WinCore's");
+}
 Result<Removed> uninstall(const Places& p, bool settingsToo, const Say& say) {
     Removed r; if (!load(p.app) && !exists(p.startMenu)) return failWith(L"WinCore is not installed"); say(L"Putting the Windows desktop back"); auto d = hub::restoreDesktop(); r.notes = d.notes;
     say(L"Closing WinCore windows"); if (auto c = closePrograms(p.app, p.patience); !c) return std::unexpected(c.error());
     say(L"Undoing changes to Windows"); auto u = journal::undo(); r.notes.insert(r.notes.end(), u.notes.begin(), u.notes.end()); if (u.failed) return failWith(std::format(L"{} change{} to Windows could not be undone, so WinCore stays installed. Restart the computer and try again", u.failed, u.failed == 1 ? L"" : L"s"));
     say(L"Removing files"); for (auto& l : kLinks) DeleteFileW(join(p.startMenu, std::wstring(l.name) + L".lnk").c_str()); RemoveDirectoryW(p.startMenu.c_str()); for (auto& f : {p.app, p.old()}) if (exists(f)) removeListed(f, r); (void)removeTree(p.staged());
-    RegDeleteTreeW(HKEY_CURRENT_USER, p.uninstallKey.c_str()); if (settingsToo) { say(L"Removing settings"); if (auto t = removeTree(dataDir()); !t) r.notes.push_back(L"Some settings could not be deleted: " + t.error().text()); } return r;
+    RegDeleteTreeW(HKEY_CURRENT_USER, p.uninstallKey.c_str()); if (settingsToo) { say(L"Removing settings"); removeSettings(r); } return r;
 }
 static constexpr wchar_t kRun[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 static std::wstring startLine() { return quoteArg(join(exeFolder(), kMain)) + L" --background"; }
