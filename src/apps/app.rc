@@ -1,0 +1,26 @@
+#include <winver.h>
+#pragma code_page(65001)
+1 ICON APP_ICON
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION APP_VERSION_NUMBERS
+PRODUCTVERSION APP_VERSION_NUMBERS
+FILEOS 0x40004L
+FILETYPE 0x1L
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0"
+    BEGIN
+      VALUE "FileDescription", APP_TITLE
+      VALUE "ProductName", "WinCore"
+      VALUE "FileVersion", WINCORE_VERSION
+      VALUE "ProductVersion", WINCORE_VERSION
+      VALUE "OriginalFilename", APP_FILE
+      VALUE "LegalCopyright", "WinCore contributors"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END

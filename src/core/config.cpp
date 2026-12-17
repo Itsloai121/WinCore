@@ -41,6 +41,7 @@ const Json& Config::defaults() {
         s(L"bar.pinned", list({}));
         s(L"bar.clockSeconds", false);
         s(L"monitor.intervalMs", 1000);
+        s(L"game.active", false);
         s(L"game.powerPlan", true);
         s(L"game.keepAwake", true);
         s(L"game.pauseIndexing", true);
