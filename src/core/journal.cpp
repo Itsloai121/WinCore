@@ -184,7 +184,7 @@ std::vector<Change> pending(const std::wstring& owner) {
     if (all) for (auto& e : all->items())
         if (owner.empty() || e[L"owner"].str() == owner) {
             auto* k = kind(e[L"kind"].str());
-            v.push_back({e[L"id"].integer(), e[L"owner"].str(), e[L"kind"].str(), k ? k->describe(e[L"target"]) : L"?"});
+            v.push_back({e[L"id"].integer(), e[L"owner"].str(), e[L"kind"].str(), k ? k->describe(e[L"target"]) : L"?", e[L"target"], e[L"before"]});
         }
     return v;
 }

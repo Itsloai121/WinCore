@@ -17,6 +17,9 @@ bool startProgram(const std::wstring& program, StartOptions o = {});
 // Runs once when the program crashes, before it ends. Keep it short. The taskbar uses it to give screen space back.
 void onCrash(void (*fn)());
 std::wstring crashFolder();
+// One copy of a program per user: the first caller gets a handle to keep, later ones get nothing.
+Handle claimProgram(const std::wstring& name);
+bool programRunning(const std::wstring& name);
 
 std::wstring quoteArg(std::wstring_view arg);   // the quoting rules of CommandLineToArgvW
 Result<Handle> runProgram(const std::wstring& exe, const std::vector<std::wstring>& args, DWORD flags = 0, const std::wstring& folder = {});

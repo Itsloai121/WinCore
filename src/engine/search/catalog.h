@@ -1,4 +1,4 @@
-// Things search can find besides files: Windows settings pages, installed apps and running programs.
+// Things search can find besides files: Windows settings pages, and installed apps.
 #pragma once
 #include "core/win.h"
 namespace wc::search {
@@ -11,10 +11,5 @@ std::vector<App> installedApps();                              // needs COM; tak
 std::vector<const App*> findApps(const std::vector<App>& apps, std::wstring_view text, size_t max);
 Status startApp(const std::wstring& id);
 
-struct Program { DWORD pid; std::wstring name, path; uint64_t memory; };
-std::vector<Program> runningPrograms();
-// Windows itself, security software and other users' programs are refused, with the reason in the error.
-Status canEnd(DWORD pid);
-Status endProgram(DWORD pid);
 int matchScore(std::wstring_view name, std::wstring_view lowerText);   // 0: no match
 }

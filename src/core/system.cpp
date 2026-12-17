@@ -1,4 +1,5 @@
 #include "system.h"
+#include "config.h"
 #include "fs.h"
 #include "log.h"
 #include "text.h"
@@ -81,6 +82,8 @@ bool startProgram(const std::wstring& program, StartOptions o) {
     return true;
 }
 
+Handle claimProgram(const std::wstring& name) { Handle h(CreateMutexW(nullptr, FALSE, sessionName(L"Running-" + name).c_str())); if (GetLastError() == ERROR_ALREADY_EXISTS) h.reset(); return h; }
+bool programRunning(const std::wstring& name) { return (bool)Handle(OpenMutexW(SYNCHRONIZE, FALSE, sessionName(L"Running-" + name).c_str())); }
 std::wstring quoteArg(std::wstring_view a) {
     if (!a.empty() && a.find_first_of(L" \t\n\v\"") == std::wstring_view::npos) return std::wstring(a);
     std::wstring r = L"\"";

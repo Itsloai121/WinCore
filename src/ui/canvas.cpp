@@ -90,7 +90,7 @@ void Canvas::area(const std::vector<D2D1_POINT_2F>& p, float bottom, Color fillC
     s->BeginFigure({p.front().x, bottom}, D2D1_FIGURE_BEGIN_FILLED); s->AddLines(p.data(), (UINT32)p.size()); s->AddLine({p.back().x, bottom});
     s->EndFigure(D2D1_FIGURE_END_CLOSED); s->Close();
     rt_->FillGeometry(shape.Get(), brush(fillColor));
-    for (size_t i = 1; i < p.size(); ++i) rt_->DrawLine(p[i - 1], p[i], brush(edge), 1.5f);
+    for (size_t i = 1; i < p.size(); ++i) rt_->DrawLine(p[i - 1], p[i], brush(edge), 2.f);
 }
 IDWriteTextFormat* Canvas::format(const Font& f) {
     prepare();

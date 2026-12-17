@@ -1,6 +1,7 @@
 #include "test.h"
 #include "core/system.h"
 #include "engine/search/calc.h"
+#include "engine/monitor/programs.h"
 #include "engine/search/catalog.h"
 #include "engine/search/index.h"
 #include "engine/search/service.h"
@@ -150,12 +151,12 @@ TEST(catalog_matches) {
     CHECK_EQ(matchScore(L"Paint", L"word"), 0);
     auto s = findSettings(L"wallpaper", 5); REQUIRE(!s.empty()); CHECK_EQ(std::wstring(s[0]->uri), std::wstring(L"ms-settings:personalization-background"));
     CHECK(!installedApps().empty());
-    CHECK(!canEnd(4)); CHECK(!canEnd(GetCurrentProcessId()));
-    for (auto& p : runningPrograms()) if (iequals(p.name, L"csrss.exe") || iequals(p.name, L"winlogon.exe")) CHECK(!canEnd(p.pid));
+    CHECK(!programs::canEnd(4)); CHECK(!programs::canEnd(GetCurrentProcessId()));
+    for (auto& p : programs::running()) if (iequals(p.name, L"csrss.exe") || iequals(p.name, L"winlogon.exe")) CHECK(!programs::canEnd(p.pid));
 }
 TEST(ending_a_program) {
     auto p = runProgram(join(knownFolder(FOLDERID_System), L"cmd.exe"), {L"/c", L"ping -n 30 127.0.0.1 >nul"}, CREATE_NO_WINDOW);
     REQUIRE(p);
-    CHECK_OK(endProgram(GetProcessId(p->get())));
+    CHECK_OK(programs::end(GetProcessId(p->get())));
     CHECK_EQ(WaitForSingleObject(p->get(), 0), (DWORD)WAIT_OBJECT_0);
 }

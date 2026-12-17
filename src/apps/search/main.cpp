@@ -6,6 +6,7 @@
 #include "core/system.h"
 #include "core/text.h"
 #include "engine/search/calc.h"
+#include "engine/monitor/programs.h"
 #include "engine/search/catalog.h"
 #include "engine/search/service.h"
 #include "ui/icons.h"
@@ -95,7 +96,7 @@ private:
         bool ending = low.starts_with(L"end ") || low.starts_with(L"kill ");
         if (ending) {
             auto want = trim(low.substr(low.find(L' ')));
-            auto all = runningPrograms(); std::ranges::sort(all, std::greater{}, &Program::memory);
+            auto all = programs::running(); std::ranges::sort(all, std::greater{}, &programs::Program::memory);
             for (auto& p : all) if (!want.empty() && matchScore(p.name, want) && quick.size() < 20)
                 quick.push_back({Row::ProgramRow, L"End " + p.name, std::format(L"Process {}  ·  {}", p.pid, formatBytes(p.memory)), p.path, false, p.pid});
         } else if (!text.empty()) {
@@ -126,12 +127,12 @@ private:
         if (i < 0 || i >= (int)rows_.size()) return;
         Row r = rows_[(size_t)i]; Status s;
         if (r.kind == Row::ProgramRow) {
-            if (auto ok = canEnd(r.pid); !ok) { bool p = std::exchange(pin_, true); ui::tell(h_, L"This program cannot be ended", ok.error().text(), true); pin_ = p; return; }
+            if (auto ok = programs::canEnd(r.pid); !ok) { bool p = std::exchange(pin_, true); ui::tell(h_, L"This program cannot be ended", ok.error().text(), true); pin_ = p; return; }
             bool p = std::exchange(pin_, true);
             auto a = ui::question(h_, r.title + L"?", L"Unsaved work in this program will be lost.", L"End program", {}, true);
             pin_ = p;
             if (a != ui::Answer::First) return;
-            s = endProgram(r.pid);
+            s = programs::end(r.pid);
         }
         else if (r.kind == Row::Sum) ui::copyText(h_, r.target);
         else if (r.kind == Row::AppRow) s = startApp(r.target);

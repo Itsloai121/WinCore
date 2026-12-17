@@ -25,7 +25,7 @@ Status setTaskbarAutoHide(const std::wstring& owner, bool on);
 Status setPowerPlan(const std::wstring& owner, const GUID& plan);
 Status setPriority(const std::wstring& owner, DWORD pid, DWORD priorityClass);
 
-struct Change { int id; std::wstring owner, kind, description; };
+struct Change { int id; std::wstring owner, kind, description; Json target, before; };
 std::vector<Change> pending(const std::wstring& owner = {});   // empty owner: all
 
 struct Undone { int restored = 0, leftAlone = 0, failed = 0; std::vector<std::wstring> notes; };

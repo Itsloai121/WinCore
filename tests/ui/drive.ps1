@@ -25,6 +25,7 @@ public class Drive : IDisposable {
   [DllImport("user32", CharSet = CharSet.Unicode, EntryPoint = "SendMessageTimeoutW")] static extern IntPtr SendText(IntPtr h, uint m, IntPtr w, string l, uint f, uint ms, out IntPtr r);
   [DllImport("user32", CharSet = CharSet.Unicode, EntryPoint = "SendMessageTimeoutW")] static extern IntPtr GetText(IntPtr h, uint m, IntPtr w, StringBuilder l, uint f, uint ms, out IntPtr r);
   [DllImport("user32", CharSet = CharSet.Unicode)] static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
+  [DllImport("user32")] static extern bool SendNotifyMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
   [DllImport("user32")] static extern bool PrintWindow(IntPtr h, IntPtr dc, uint f);
   [DllImport("user32")] static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int hh, uint f);
   [DllImport("user32")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr c);
@@ -79,11 +80,14 @@ public class Drive : IDisposable {
   public bool ShotDialog(string file) { foreach (var h in Windows()) if (h != Main && On(() => Class1(h)) == "#32770") { Save(h, file); return true; } return false; }
   public void Size(int w, int h) { On(() => SetWindowPos(Main, IntPtr.Zero, 0, 0, w, h, 0x16)); Thread.Sleep(300); }
   public void Shot(string file) { Save(Main, file); }
-  void Save(IntPtr h, string file) { On(() => { R r; GetWindowRect(h, out r); using (var b = new Bitmap(r.r - r.l, r.b - r.t)) { using (var g = Graphics.FromImage(b)) { var dc = g.GetHdc(); PrintWindow(h, dc, 2); g.ReleaseHdc(dc); } b.Save(file, System.Drawing.Imaging.ImageFormat.Png); } return 0; }); }
+  public void ShotHover(int x, int y, string file) { On(() => { R r; GetWindowRect(Main, out r); using (var b = new Bitmap(r.r - r.l, r.b - r.t)) { using (var g = Graphics.FromImage(b)) { var dc = g.GetHdc(); SendNotifyMessageW(Main, 0x200, IntPtr.Zero, (IntPtr)((y << 16) | x)); PrintWindow(Main, dc, 1); g.ReleaseHdc(dc); } b.Save(file, System.Drawing.Imaging.ImageFormat.Png); } return 0; }); }   // with the mouse at this place; drawn at once, before Windows notices the real mouse is elsewhere
+  void Save(IntPtr h, string file) { On(() => { Save1(h, file); return 0; }); }
+  static void Save1(IntPtr h, string file) { R r; GetWindowRect(h, out r); using (var b = new Bitmap(r.r - r.l, r.b - r.t)) { using (var g = Graphics.FromImage(b)) { var dc = g.GetHdc(); PrintWindow(h, dc, 2); g.ReleaseHdc(dc); } b.Save(file, System.Drawing.Imaging.ImageFormat.Png); } }
   public bool Close(int ms = 5000) { On(() => PostMessageW(Main, 0x10, IntPtr.Zero, IntPtr.Zero)); return WaitForSingleObject(pi.p, (uint)ms) == 0; }
   public void Dispose() { if (Running) TerminateProcess(pi.p, 99); WaitForSingleObject(pi.p, 3000); CloseHandle(pi.p); CloseHandle(pi.t); CloseDesktop(desk); }
 }
 '@
+$ErrorActionPreference = 'Stop'
 $script:failed = 0; $script:checked = 0
 function Check([string]$What, $Ok) { $script:checked++; if (-not $Ok) { $script:failed++; Write-Output "FAILED  $What" } }
 function Wait-For([scriptblock]$Test, [int]$Ms = 5000) { for ($i = 0; $i -lt $Ms / 50; $i++) { if (& $Test) { return $true }; Start-Sleep -Milliseconds 50 }; return $false }
