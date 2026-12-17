@@ -4,7 +4,7 @@
 
 <br>
 
-![C++23](https://img.shields.io/badge/C%2B%2B-23-3776AB?style=for-the-badge) ![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0F766E?style=for-the-badge) ![Version](https://img.shields.io/badge/version-0.1.0-7C3AED?style=for-the-badge) ![Network](https://img.shields.io/badge/network%20use-none-15803D?style=for-the-badge) ![License](https://img.shields.io/badge/license-all%20rights%20reserved-B45309?style=for-the-badge)
+![C++23](https://img.shields.io/badge/C%2B%2B-23-3776AB?style=for-the-badge) ![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0F766E?style=for-the-badge) ![Version](https://img.shields.io/badge/version-0.1.0-7C3AED?style=for-the-badge) ![Network](https://img.shields.io/badge/network%20use-none-15803D?style=for-the-badge) ![License](https://img.shields.io/badge/license-personal%20use%20only-B45309?style=for-the-badge)
 
 **Seven small native tools for Windows: fast search, a file manager, a disk map, a system monitor and an optional extra taskbar. Everything they change can be put back.**
 
@@ -70,8 +70,8 @@ No administrator rights are needed, neither for building nor for using.
 ### Install
 
 > [!IMPORTANT]
-> WinCore is not open source. Without written permission from the author you may not copy, change or share it. The exact
-> terms are in the [LICENSE](LICENSE).
+> You may download, install and use WinCore for personal, non-commercial purposes. It is not open source: without written
+> permission from the author you may not change, share or sell it. The exact terms are in the [LICENSE](LICENSE).
 
 **1. Get it.** Open PowerShell and run this, or use the green "Code" button → "Download ZIP" and unpack it:
 
@@ -287,7 +287,7 @@ Every promise, how it is kept and which test checks it: **[docs/SECURITY.md](doc
 | **Language** | C++23, Win32, Direct2D |
 | **Libraries** | libarchive, liblzma, zlib ([details](docs/DEPENDENCIES.md)) |
 | **Tested on** | Windows 11 Home, build 26300, one monitor at 125 % |
-| **License** | All rights reserved, see [LICENSE](LICENSE). The libraries keep their own licenses |
+| **License** | Free for personal, non-commercial use. All other rights reserved, see [LICENSE](LICENSE). The libraries keep their own licenses |
 | **Author** | Loai (zynx) |
 
 The idea comes from the public description of [WinRust](https://github.com/Lemxy/WinRust). WinCore is written independently and
