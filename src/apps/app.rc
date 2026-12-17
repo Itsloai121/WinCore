@@ -16,7 +16,7 @@ BEGIN
       VALUE "FileVersion", WINCORE_VERSION
       VALUE "ProductVersion", WINCORE_VERSION
       VALUE "OriginalFilename", APP_FILE
-      VALUE "LegalCopyright", "WinCore contributors"
+      VALUE "LegalCopyright", "Copyright (c) 2026 Loai (zynx). All rights reserved."
     END
   END
   BLOCK "VarFileInfo"

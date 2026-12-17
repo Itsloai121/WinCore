@@ -4,7 +4,7 @@
 
 <br>
 
-![C++23](https://img.shields.io/badge/C%2B%2B-23-3776AB?style=for-the-badge) ![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0F766E?style=for-the-badge) ![Version](https://img.shields.io/badge/version-0.1.0-7C3AED?style=for-the-badge) ![Network](https://img.shields.io/badge/network%20use-none-15803D?style=for-the-badge) ![License](https://img.shields.io/badge/license-not%20chosen%20yet-B45309?style=for-the-badge)
+![C++23](https://img.shields.io/badge/C%2B%2B-23-3776AB?style=for-the-badge) ![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0F766E?style=for-the-badge) ![Version](https://img.shields.io/badge/version-0.1.0-7C3AED?style=for-the-badge) ![Network](https://img.shields.io/badge/network%20use-none-15803D?style=for-the-badge) ![License](https://img.shields.io/badge/license-all%20rights%20reserved-B45309?style=for-the-badge)
 
 **Seven small native tools for Windows: fast search, a file manager, a disk map, a system monitor and an optional extra taskbar. Everything they change can be put back.**
 
@@ -68,6 +68,10 @@ written down with its old value *before* it is made, so one button brings the pl
 No administrator rights are needed, neither for building nor for using.
 
 ### Install
+
+> [!IMPORTANT]
+> WinCore is not open source. Without written permission from the author you may not copy, change or share it. The exact
+> terms are in the [LICENSE](LICENSE).
 
 **1. Build it.** Unpack the source code, open PowerShell in that folder, and run:
 
@@ -271,8 +275,8 @@ Every promise, how it is kept and which test checks it: **[docs/SECURITY.md](doc
 | **Language** | C++23, Win32, Direct2D |
 | **Libraries** | libarchive, liblzma, zlib ([details](docs/DEPENDENCIES.md)) |
 | **Tested on** | Windows 11 Home, build 26300, one monitor at 125 % |
-| **License** | No license chosen yet. The libraries keep their own licenses |
-| **Author** | Itsloai121 |
+| **License** | All rights reserved, see [LICENSE](LICENSE). The libraries keep their own licenses |
+| **Author** | Loai (zynx) |
 
 The idea comes from the public description of [WinRust](https://github.com/Lemxy/WinRust). WinCore is written independently and
 contains none of its code.
@@ -281,6 +285,6 @@ contains none of its code.
 
 <div align="center">
 
-**WinCore** · by **Itsloai121**
+**WinCore** · by **Loai (zynx)**
 
 </div>

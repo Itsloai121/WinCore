@@ -23,6 +23,7 @@ try {
     if (Test-Path $dist) { Remove-Item $dist -Recurse -Force }
     New-Item -ItemType Directory $app | Out-Null
     Copy-Item "$build\bin\Release\wincore*.exe" $app
+    Copy-Item "$Root\LICENSE" "$app\LICENSE.txt"
     $notice = "WinCore contains these libraries. Their licences:`r`n"
     foreach ($l in @(@('libarchive 3.8.11', 'libarchive-3.8.11\COPYING'), @('liblzma from XZ Utils 5.8.5', 'xz-5.8.5\COPYING.0BSD'), @('zlib 1.4', 'zlib-1.4\LICENSE'))) { $notice += "`r`n===== $($l[0]) =====`r`n" + [IO.File]::ReadAllText((Join-Path $Tools "src\$($l[1])")) }
     [IO.File]::WriteAllText("$app\third-party-licences.txt", $notice)

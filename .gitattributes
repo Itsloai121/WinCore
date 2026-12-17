@@ -6,3 +6,4 @@
 *.png binary
 *.cmd text eol=crlf
 scripts/source-date.txt export-subst
+LICENSE text eol=crlf
