@@ -192,7 +192,16 @@ byte is replaced. If the new version cannot start, the old one returns by itself
 
 Measured against what Windows itself uses, in turns, on the same files. Slower results are shown too.
 
-BENCHTABLE
+| Work | WinCore | Windows | |
+|---|---|---|---|
+| List 5,000 files in 50 folders, 20 times | 196 ms | 4.01 s | **20.5x faster** |
+| Copy 5,000 small files (the way Explorer copies) | 5.64 s | 38.04 s | **6.7x faster** |
+| The same copy (`robocopy` with 8 threads) | 5.46 s | 3.33 s | 1.6x slower |
+| Copy one file of 1 GB | 658 ms | 642 ms | about the same |
+| Make a ZIP of 5,000 files (`tar.exe`) | 1.56 s | 2.52 s | **1.6x faster** |
+| Unpack it again (`tar.exe`) | 5.83 s | 4.89 s | 1.2x slower |
+
+Search on this computer: 1,306,926 names read in 22.5 s, 85.5 MB of memory, then 13.7 ms for a search. Each program uses 10.7 to 28.9 MB when idle.
 
 Computer, method and all numbers: **[bench/RESULTS.md](bench/RESULTS.md)**. Run `bench\run.ps1` to get them for your computer.
 
@@ -244,7 +253,13 @@ Every promise, how it is kept and which test checks it: **[docs/SECURITY.md](doc
 | Open ZIP and 7z | Open archives with a password, or RAR |
 | Install updates that you choose and confirm | Look for updates or install them alone |
 
-**Known limits:** there is no paid certificate, so SmartScreen can warn. KNOWNLIMITS
+**Known limits**
+
+- There is no paid certificate, so SmartScreen can warn about a downloaded copy.
+- Tested on one computer with Windows 11 and one monitor. Windows 10 and several monitors are built in, but not tested yet.
+- The bar shows running programs and a few widgets, not the hidden icons of other programs.
+- Search finds names, not words inside files.
+- Very many small files are copied faster by `robocopy`, see the table above.
 
 ### Metadata
 
