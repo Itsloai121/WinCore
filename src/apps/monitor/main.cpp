@@ -60,7 +60,7 @@ private:
     }
     void take(const monitor::Totals& t, bool programs, std::vector<Process> v) {
         { std::scoped_lock l(m_); past_.push_back(t); if (past_.size() > kPoints) past_.pop_front(); }
-        if (programs && tab_ == 1) { all_ = std::move(v); arrange(); }
+        if (programs && tab_ == 1) arrange(&v);
         if (tab_ < 2) repaint();
     }
     void choose(int t) {
@@ -70,14 +70,15 @@ private:
     }
 
     // ------------------------------------------------------------ programs
-    void arrange() {
-        DWORD keep = 0; if (auto s = chosen()) keep = s->pid;
+    void arrange(std::vector<Process>* fresh = nullptr) {
+        DWORD keep = 0; std::wstring name; if (auto s = chosen()) { keep = s->pid; name = s->name; }   // before the new list comes in: the rows still belong to the old one
+        if (fresh) all_ = std::move(*fresh);
         rows_.clear(); auto f = lower(filter_); for (size_t i = 0; i < all_.size(); ++i) if (f.empty() || lower(all_[i].name).find(f) != std::wstring::npos) rows_.push_back(i);
         std::ranges::stable_sort(rows_, [&](size_t x, size_t y) {
             auto &a = all_[x], &b = all_[y]; int c = 0; auto cmp = [](auto p, auto q) { return p < q ? -1 : p > q ? 1 : 0; };
             switch (sort_) { case 0: c = lower(a.name).compare(lower(b.name)); break; case 1: c = cmp(std::round(a.cpu * 10), std::round(b.cpu * 10)); break; case 2: c = cmp(a.memory, b.memory); break; case 3: c = cmp(a.disk, b.disk); break; case 4: c = lower(a.user).compare(lower(b.user)); break; case 5: c = cmp(a.pid, b.pid); break; }
             if (!c) { c = cmp(b.memory, a.memory); return c < 0; } return desc_ ? c > 0 : c < 0; });
-        switching_ = true; ui::setRows(list_, (int)rows_.size()); ListView_SetItemState(list_, -1, 0, LVIS_SELECTED); for (size_t i = 0; keep && i < rows_.size(); ++i) if (all_[rows_[i]].pid == keep) ListView_SetItemState(list_, (int)i, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED); switching_ = false;
+        switching_ = true; ui::setRows(list_, (int)rows_.size()); ListView_SetItemState(list_, -1, 0, LVIS_SELECTED); for (size_t i = 0; keep && i < rows_.size(); ++i) if (all_[rows_[i]].pid == keep && all_[rows_[i]].name == name) ListView_SetItemState(list_, (int)i, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED); switching_ = false;
         ui::sortArrow(list_, sort_, desc_); EnableWindow(end_, chosen() != nullptr);
     }
     const Process* chosen() const { auto s = ui::selectedRows(list_); return s.empty() || (size_t)s[0] >= rows_.size() ? nullptr : &all_[rows_[(size_t)s[0]]]; }

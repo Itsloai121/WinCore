@@ -141,11 +141,11 @@ private:
     void fill(uint64_t mine, std::vector<Item> v, const std::wstring& bad, uint64_t total, const std::wstring& note) {
         if (mine != ticket_) return;
         std::unordered_set<std::wstring> keep; std::wstring focus; bool same = !items_.empty();
-        if (same && items_.size() < 200000) { for (auto i : picked()) keep.insert(items_[i].name); int f = ListView_GetNextItem(list_, -1, LVNI_FOCUSED); if (f >= 0 && (size_t)f < items_.size()) focus = items_[(size_t)f].name; }
+        if (same && items_.size() < 200000) { for (auto i : picked()) keep.insert(pathOf(items_[i])); int f = ListView_GetNextItem(list_, -1, LVNI_FOCUSED); if (f >= 0 && (size_t)f < items_.size()) focus = pathOf(items_[(size_t)f]); }   // whole paths: search results can hold the same name twice
         items_ = std::move(v); problem_ = bad; total_ = total; if (!note.empty()) note_ = note; loading_ = false; loadedAt_ = GetTickCount64();
         LVCOLUMNW c{}; c.mask = LVCF_TEXT; c.pszText = const_cast<wchar_t*>(!here().query.empty() ? L"Folder" : here().home() ? L"Free" : L"Type"); ListView_SetColumn(list_, 2, &c);
         ui::setRows(list_, (int)items_.size(), same); ui::sortArrow(list_, (int)sort_, desc_); int scroll = -1;
-        if (same) { ListView_SetItemState(list_, -1, 0, LVIS_SELECTED); if (!keep.empty() || !focus.empty()) for (size_t i = 0; i < items_.size(); ++i) { if (keep.contains(items_[i].name)) ListView_SetItemState(list_, (int)i, LVIS_SELECTED, LVIS_SELECTED); if (items_[i].name == focus) ListView_SetItemState(list_, (int)i, LVIS_FOCUSED, LVIS_FOCUSED); } }
+        if (same) { ListView_SetItemState(list_, -1, 0, LVIS_SELECTED); if (!keep.empty() || !focus.empty()) for (size_t i = 0; i < items_.size(); ++i) { auto p = pathOf(items_[i]); if (keep.contains(p)) ListView_SetItemState(list_, (int)i, LVIS_SELECTED, LVIS_SELECTED); if (p == focus) ListView_SetItemState(list_, (int)i, LVIS_FOCUSED, LVIS_FOCUSED); } }
         if (!wantSelected_.empty()) { for (size_t i = 0; i < items_.size(); ++i) if (iequals(pathOf(items_[i]), wantSelected_)) scroll = (int)i; if (scroll >= 0) { ui::selectRow(list_, scroll); if (std::exchange(wantEdit_, false)) ListView_EditLabel(list_, scroll); } wantSelected_.clear(); }
         controls(); selectionChanged(); repaint();
         if (std::exchange(again_, false)) changed();
@@ -319,7 +319,7 @@ private:
         place(back_, {10, 44, 32, 32}); place(ahead_, {44, 44, 32, 32}); place(up_, {78, 44, 32, 32}); place(reload_, {112, 44, 32, 32});
         float sw = std::clamp(c.w * .22f, 160.f, 280.f), sx = c.w - 10 - 34 - 130 - sw; place(address_, {158, 51, sx - 158 - 18, 20}); place(search_, {sx, 51, sw - 10, 20}); place(everywhere_, {sx + sw + 8, 46, 118, 28}); place(menu_, {c.w - 42, 44, 32, 32});
         static const float widths[] = {110, 80, 70, 80, 94, 84, 90, 108}; float x = 10; for (int i = 0; i < 8; ++i) { place(commands_[i], {x, 84, widths[i], 28}); x += widths[i] + 6; }
-        float b = bottom(); place(sideList_, {8, kTop, kSide - 12, b - kTop}); place(list_, {kSide, kTop, previewX() - kSide - 8, b - kTop}); fitColumns(); stretchColumn(sideList_, 0, 100);
+        float b = bottom(); place(sideList_, {8, kTop, kSide - 12, b - kTop - 2}); place(list_, {kSide, kTop, previewX() - kSide - 8, b - kTop - 2}); fitColumns(); stretchColumn(sideList_, 0, 100);
         float ty = kTop + 250 + 20.f * (float)std::min<size_t>(details_.facts.size(), 8); place(text_, {previewX() + 12, ty, kPreview - 24, std::max(0.f, b - ty - 8)});
         place(cancel_, {c.w - 106, b + 10, 96, 32}); show(cancel_, !tasks_.empty());
     }

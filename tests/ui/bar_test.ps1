@@ -10,8 +10,8 @@ try {
     $x = { param($i) [int]((6 + 3 * 43 + $i * 43 + 20) * $dpi) }; $y = [int](22 * $dpi)
     if ($Shots) { $a.Shot("$Shots\bar-midnight.png") }
     # This desktop has no active window, so only bringing windows back can be checked here.
-    $f.Minimize(); $m.Minimize(); Check 'both windows are minimised' ($f.Minimized() -and $m.Minimized()); Start-Sleep -Milliseconds 400
-    $a.Click((& $x 0), $y); Start-Sleep -Milliseconds 500; Check 'the first button brings back one window' ($f.Minimized() -ne $m.Minimized())
+    $f.Minimize(); $m.Minimize(); Check 'both windows are minimised' (Wait-For { $f.Minimized() -and $m.Minimized() }); Start-Sleep -Milliseconds 400
+    $a.Click((& $x 0), $y); Check 'the first button brings back one window' (Wait-For { $f.Minimized() -ne $m.Minimized() })
     $a.Click((& $x 1), $y); Check 'the second button the other' (Wait-For { -not $f.Minimized() -and -not $m.Minimized() })
     $n = 0; foreach ($t in 'Light', 'Windows 7 style', 'Windows 98 style', 'Terminal') { $n++; $l = if ($n -ge 3) { '"labels":true,"size":34,"iconSize":16' } else { '"labels":false,"size":44,"iconSize":24' }; Set-Bar "`"theme`":`"$t`",$l"; [void]$a.WaitMain(2000); Start-Sleep 1; Check "theme $t" $a.Running; if ($Shots) { $a.Shot("$Shots\bar-$n.png") } }
     foreach ($e in 'left', 'right', 'bottom') { Set-Bar "`"edge`":`"$e`""; [void]$a.WaitMain(2000); $p = $a.Place(); $tall = ($p.b - $p.t) -gt ($p.r - $p.l); Check "edge $e" ($(if ($e -eq 'bottom') { -not $tall -and $p.t -gt 100 } else { $tall }) -and ($e -ne 'left' -or $p.l -eq 0)); Start-Sleep 1; if ($Shots) { $a.Shot("$Shots\bar-$e.png") } }

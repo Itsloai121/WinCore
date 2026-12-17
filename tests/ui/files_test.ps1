@@ -46,6 +46,7 @@ try {
     }
 
     $a.Type($Search, 'needle'); $a.Key($Search, 13); Check "finds files in folders below: $($a.Rows($List) -join ',')" (Wait-For { ($a.Rows($List) -eq 'needle.txt').Count -eq 2 })
+    $a.Select($List, 0); $a.Press(4); Start-Sleep 1; $n = $a.Send($List, 0x1032, 0, 0); Check "reading again selects only the chosen file, not others with its name: $n" ($n -eq 1)
     $a.Key($Search, 27); Check 'escape ends the search' (Wait-For { $a.Rows($List) -contains 'a.txt' })
     $a.Press($AddTab); Check 'new tab' (Wait-For { $a.Visible(1001) }); $a.Open($Side, 0); Check 'this PC lists drives' (Wait-For { ($a.Rows($List) -join '|').Contains('(C:)') }); if ($Shots) { Start-Sleep 1; $a.Shot("$Shots\files-pc.png") }
     $a.Press(1000); Check 'first tab is unchanged' (Wait-For { $a.Rows($List) -contains 'a.txt' }); $a.Press(1001); $a.Press($CloseTab); Check 'closes a tab' (Wait-For { -not $a.Visible(1001) }); Check 'back in the first' (Wait-For { $a.Text($Address) -eq $work })
