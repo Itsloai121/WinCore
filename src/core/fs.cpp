@@ -35,6 +35,8 @@ std::wstring longPath(std::wstring_view p) {
     if (p.starts_with(L"\\\\?\\") || p.starts_with(L"\\\\.\\")) return std::wstring(p);
     std::wstring s(p);
     for (auto& c : s) if (c == L'/') c = L'\\';
+    // Windows does not resolve "." and ".." behind the \\?\ prefix, so do it first.
+    if (s.find(L"\\..\\") != std::wstring::npos || s.find(L"\\.\\") != std::wstring::npos || s.ends_with(L"\\..")) s = fullPath(s);
     if (s.starts_with(L"\\\\")) return L"\\\\?\\UNC\\" + s.substr(2);
     if (s.size() >= 3 && s[1] == L':' && s[2] == L'\\') return L"\\\\?\\" + s;
     return s;

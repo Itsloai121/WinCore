@@ -27,8 +27,12 @@ file(GLOB CORE CONFIGURE_DEPENDS src/core/*.cpp src/core/*.h)
 add_library(core STATIC ${CORE})
 target_link_libraries(core PUBLIC bcrypt dbghelp shell32 ole32 powrprof advapi32 user32)
 
+file(GLOB_RECURSE ENGINE CONFIGURE_DEPENDS src/engine/*.cpp src/engine/*.h)
+add_library(engine STATIC ${ENGINE})
+target_link_libraries(engine PUBLIC core psapi)
+
 enable_testing()
 file(GLOB TESTS CONFIGURE_DEPENDS tests/*.cpp tests/*.h)
 add_executable(tests ${TESTS})
-target_link_libraries(tests PRIVATE core)
+target_link_libraries(tests PRIVATE engine)
 add_test(NAME all COMMAND tests)
