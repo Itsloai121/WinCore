@@ -22,6 +22,8 @@ std::wstring tempFolder(std::wstring_view prefix);  // a new empty folder
 Result<std::string> readFile(const std::wstring& path, uint64_t maxBytes = 64ull << 20);
 // The file is either the old one or the complete new one, also after a crash or power loss.
 Status writeFileAtomic(const std::wstring& path, std::string_view data);
+// The same for data in several pieces. durable false: does not wait for the disk; for files that can be rebuilt and are checked when read.
+Status writeFileAtomic(const std::wstring& path, std::initializer_list<std::string_view> parts, bool durable);
 
 struct DirEntry {
     std::wstring_view name;

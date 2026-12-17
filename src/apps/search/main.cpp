@@ -1,6 +1,6 @@
 // Search popup: files, apps, Windows settings, sums and running programs in one box.
 //   wincore-search --background        waits for the hotkey and keeps the index current
-//   wincore-search [--query text] [--pin]   opens the box now; --pin keeps it open when it loses focus
+//   wincore-search [--query text] [--pin]   opens the box now; --pin shows it without taking the keyboard, for screenshots
 #include "core/fs.h"
 #include "core/log.h"
 #include "core/system.h"
@@ -8,7 +8,7 @@
 #include "engine/search/calc.h"
 #include "engine/search/catalog.h"
 #include "engine/search/service.h"
-#include "ui/window.h"
+#include "ui/icons.h"
 #include <shellapi.h>
 #include <shlobj.h>
 #include <uxtheme.h>
@@ -29,7 +29,7 @@ class SearchWindow : public ui::Window {
     HWND edit_ = nullptr, list_ = nullptr; HFONT big_ = nullptr; ui::Canvas rowCanvas_;
     std::vector<Row> rows_; std::vector<App> apps_; ULONGLONG appsAt_ = 0; bool appsLoading_ = false;
     std::atomic<uint64_t> ticket_{0}; uint64_t total_ = 0; std::wstring problem_;
-    std::jthread finder_; std::unordered_map<std::wstring, HICON> fileIcons_; std::unordered_map<std::wstring, HBITMAP> appIcons_;
+    std::jthread finder_; std::unique_ptr<ui::Icons> icons_; unsigned iconGeneration_ = 0;
     bool background_, pin_, hotkeyOk_ = true; std::wstring hotkeyText_;
     static constexpr float kRow = 46, kTop = 62, kFoot = 32;
 public:
@@ -37,15 +37,15 @@ public:
     ~SearchWindow() override {
         ++ticket_; if (finder_.joinable()) finder_.join();
         pipe_.stop(); service_.stop(); DeleteObject(big_);
-        for (auto& [k, i] : fileIcons_) DestroyIcon(i);
-        for (auto& [k, b] : appIcons_) DeleteObject(b);
     }
     bool open() {
-        if (!create(L"WinCore Search", WS_POPUP | WS_CLIPCHILDREN, WS_EX_TOOLWINDOW | WS_EX_TOPMOST, 700, 520)) return false;
+        if (!create(L"WinCore Search", WS_POPUP | WS_CLIPCHILDREN, WS_EX_TOOLWINDOW | (pin_ ? WS_EX_NOACTIVATE : WS_EX_TOPMOST), 700, 520)) return false;
         ownBackground_ = true; backColor(); applyLook();
         DWORD round = 2 /* DWMWCP_ROUND */; DwmSetWindowAttributeSafe(33 /* DWMWA_WINDOW_CORNER_PREFERENCE, Windows 11 */, round);
         edit_ = edit(1, L"Search files, apps and settings, or type a sum");
         list_ = CreateWindowExW(0, L"LISTBOX", L"Results", WS_CHILD | WS_VISIBLE | WS_VSCROLL | LBS_OWNERDRAWFIXED | LBS_HASSTRINGS | LBS_NOTIFY | LBS_NOINTEGRALHEIGHT, 0, 0, 10, 10, h_, (HMENU)2, GetModuleHandleW(nullptr), nullptr);
+        ui::paintWithoutFlicker(list_);
+        icons_ = std::make_unique<ui::Icons>(dispatcher(), [this] { InvalidateRect(list_, nullptr, FALSE); });
         fonts(); applyLook(); backColor(); layout(); configure(true);
         service_.onChange([d = dispatcher(), this] { d->post([this] { if (IsWindowVisible(h_)) { if (total_ == 0) search(); repaint(); } }); });
         if (auto r = pipe_.start([this](const Json& q) { return answerQuery(service_, q); }); !r) logWarn(L"Search connection: {}", r.error().text());
@@ -55,8 +55,9 @@ public:
     void popup(const std::wstring& query = {}) {
         POINT p; GetCursorPos(&p); MONITORINFO mi{sizeof mi}; GetMonitorInfoW(MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST), &mi);
         RECT r; GetWindowRect(h_, &r); int w = r.right - r.left, x = (mi.rcWork.left + mi.rcWork.right - w) / 2, y = mi.rcWork.top + (mi.rcWork.bottom - mi.rcWork.top) / 6;
-        SetWindowPos(h_, HWND_TOPMOST, x, y, 0, 0, SWP_NOSIZE);
+        SetWindowPos(h_, pin_ ? nullptr : HWND_TOPMOST, x, y, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
         SetWindowTextW(edit_, query.c_str()); loadApps();
+        if (pin_) { ShowWindow(h_, SW_SHOWNOACTIVATE); search(); return; }
         ShowWindow(h_, SW_SHOW); SetForegroundWindow(h_); SetFocus(edit_); Edit_SetSel(edit_, 0, -1); search();
     }
 private:
@@ -185,31 +186,15 @@ private:
         c.text(left, {16, c.height() - kFoot, 300, kFoot}, f, problem_.empty() && hotkeyOk_ ? p.dim : p.warn);
         f.align = ui::Align::Right; c.text(right, {300, c.height() - kFoot, c.width() - 316, kFoot}, f, p.dim);
     }
-    HICON fileIcon(const Row& r) {
-        auto ext = r.folder ? std::wstring(L"<folder>") : extOf(r.title); bool own = ext == L"exe" || ext == L"lnk" || ext == L"ico";
-        auto& slot = fileIcons_[own ? r.target : ext];
-        if (!slot) {
-            SHFILEINFOW s{}; UINT fl = SHGFI_ICON | SHGFI_LARGEICON;
-            if (own) SHGetFileInfoW(r.target.c_str(), 0, &s, sizeof s, fl);
-            if (!s.hIcon) SHGetFileInfoW(r.folder ? L"folder" : (L"file." + ext).c_str(), r.folder ? FILE_ATTRIBUTE_DIRECTORY : FILE_ATTRIBUTE_NORMAL, &s, sizeof s, fl | SHGFI_USEFILEATTRIBUTES);
-            slot = s.hIcon;
-        }
-        return slot;
-    }
-    HBITMAP appIcon(const std::wstring& id) {
-        auto [it, fresh] = appIcons_.try_emplace(id, nullptr);
-        if (fresh) { ui::ComPtr<IShellItemImageFactory> f; SIZE s{px(30), px(30)};
-            if (SUCCEEDED(SHCreateItemFromParsingName((L"shell:AppsFolder\\" + id).c_str(), nullptr, IID_PPV_ARGS(&f)))) f->GetImage(s, SIIGBF_ICONONLY, &it->second); }
-        return it->second;
-    }
     void drawRow(const DRAWITEMSTRUCT& d) {
         if (d.itemID >= rows_.size()) return;
-        auto& r = rows_[d.itemID]; auto& p = colors(); auto& c = rowCanvas_; bool on = d.itemState & ODS_SELECTED;
+        auto& r = rows_[d.itemID]; auto& p = colors(); auto& c = rowCanvas_; if (auto g = icons_->generation(); g != iconGeneration_) { iconGeneration_ = g; c.forgetIcons(); }
+        bool on = d.itemState & ODS_SELECTED;
         c.begin(d.rcItem.right - d.rcItem.left, d.rcItem.bottom - d.rcItem.top, scale_, p.control);
         if (on) c.fill({2, 1, c.width() - 4, c.height() - 2}, p.selection, 6);
         ui::Color text = on && p.contrast ? p.onAccent : p.text, dim = on && p.contrast ? p.onAccent : p.dim; ui::Rect pic{14, 8, 30, 30};
-        if (r.kind == Row::File) c.icon(fileIcon(r), pic);
-        else if (HBITMAP b = r.kind == Row::AppRow ? appIcon(r.target) : nullptr) c.bitmap(b, pic);
+        if (r.kind == Row::File) c.icon(icons_->file(r.target, r.folder), pic);
+        else if (HBITMAP b = r.kind == Row::AppRow ? icons_->app(r.target, px(30)) : nullptr) c.bitmap(b, pic);
         else c.glyph(r.kind == Row::Sum ? 0xE8EF : r.kind == Row::SettingRow ? 0xE713 : r.kind == Row::ProgramRow ? 0xE711 : 0xE71D, pic, 18, r.kind == Row::ProgramRow ? p.danger : p.accent);
         ui::Font t; t.size = r.kind == Row::Sum ? 17.f : 13.5f; t.weight = r.kind == Row::Sum ? 600 : 400; ui::Font s; s.size = 11.5f;
         c.text(r.title, {56, 5, c.width() - 70, 20}, t, text); c.text(r.detail, {56, 24, c.width() - 70, 17}, s, dim);

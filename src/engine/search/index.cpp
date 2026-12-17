@@ -141,23 +141,29 @@ void Index::walk(std::vector<std::pair<uint32_t, std::wstring>> start, const Rul
             auto [parent, path] = std::move(queue.back()); queue.pop_back(); ++busy;
             q.unlock();
             items.clear();
-            listFolder(path, [&](const DirEntry& d) {
-                if (!rules.skip(d.name, d.attributes, d.link())) items.push_back({utf8(d.name), d.size, (uint64_t)d.modified.dwHighDateTime << 32 | d.modified.dwLowDateTime, d.folder()});
-                return !stop.load(std::memory_order_relaxed);
-            });
             std::vector<std::pair<uint32_t, std::wstring>> sub;
-            {
+            uint64_t key = 0; bool haveKey = false;
+            // Added in batches: a folder with a million files shows results early and never blocks searching for long.
+            auto flush = [&] {
                 std::unique_lock l(lock_);
-                uint64_t key = 0;   // the key of this folder, from its ancestors
-                { std::vector<uint32_t> chain; for (uint32_t i = parent; i != kNone; i = e_[i].parent) chain.push_back(i);
-                  for (size_t k = chain.size(); k-- > 0;) key = e_[chain[k]].parent == kNone ? rootKey(wide(nameAt(e_[chain[k]]))) : childKey(key, nameAt(e_[chain[k]])); }
+                if (!haveKey) {   // the key of this folder, from its ancestors
+                    haveKey = true; std::vector<uint32_t> chain; for (uint32_t i = parent; i != kNone; i = e_[i].parent) chain.push_back(i);
+                    for (size_t k = chain.size(); k-- > 0;) key = e_[chain[k]].parent == kNone ? rootKey(wide(nameAt(e_[chain[k]]))) : childKey(key, nameAt(e_[chain[k]]));
+                }
                 for (auto& i : items) {
                     std::wstring full;
                     if (i.folder && rules.skipPath(full = join(path, wide(i.name)))) continue;
                     uint32_t id = add(parent, key, i.name, i.folder ? kFolder : 0, i.size, i.modified);
                     if (i.folder && id != kNone) sub.emplace_back(id, std::move(full));
                 }
-            }
+                items.clear();
+            };
+            listFolder(path, [&](const DirEntry& d) {
+                if (!rules.skip(d.name, d.attributes, d.link())) items.push_back({utf8(d.name), d.size, (uint64_t)d.modified.dwHighDateTime << 32 | d.modified.dwLowDateTime, d.folder()});
+                if (items.size() >= 4096) flush();
+                return !stop.load(std::memory_order_relaxed);
+            });
+            flush();
             q.lock(); --busy;
             for (auto& s : sub) queue.push_back(std::move(s));
             cv.notify_all();
@@ -316,10 +322,8 @@ Status Index::save(const std::wstring& file, uint64_t fingerprint) const {
     std::shared_lock l(lock_);
     Header h{}; memcpy(h.magic, kMagic, 8); h.fingerprint = fingerprint; h.entries = e_.size(); h.names = names_.size(); h.dead = dead_;
     h.check = hashBytes(hashBytes(h.entries ^ h.names, e_.data(), e_.size() * sizeof(Entry)), names_.data(), names_.size());
-    std::string s; s.reserve(sizeof h + e_.size() * sizeof(Entry) + names_.size());
-    s.append(reinterpret_cast<const char*>(&h), sizeof h); s.append(reinterpret_cast<const char*>(e_.data()), e_.size() * sizeof(Entry)); s += names_;
-    l.unlock();
-    return writeFileAtomic(file, s);
+    auto raw = [](const void* p, size_t n) { return std::string_view(static_cast<const char*>(p), n); };
+    return writeFileAtomic(file, {raw(&h, sizeof h), raw(e_.data(), e_.size() * sizeof(Entry)), names_}, false);   // searching goes on meanwhile
 }
 Status Index::load(const std::wstring& file, uint64_t fingerprint) {
     auto t = readFile(file, 8ull << 30);

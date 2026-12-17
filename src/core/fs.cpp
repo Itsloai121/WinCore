@@ -112,18 +112,19 @@ Result<std::string> readFile(const std::wstring& p, uint64_t maxBytes) {
     s.resize(at);
     return s;
 }
-Status writeFileAtomic(const std::wstring& path, std::string_view data) {
+Status writeFileAtomic(const std::wstring& path, std::string_view data) { return writeFileAtomic(path, {data}, true); }
+Status writeFileAtomic(const std::wstring& path, std::initializer_list<std::string_view> parts, bool durable) {
     if (auto r = makeFolders(parentOf(path)); !r) return r;
     auto tmp = std::format(L"{}.{}.{}.tmp", longPath(path), GetCurrentProcessId(), GetCurrentThreadId());
     {
         Handle f(CreateFileW(tmp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr));
         if (!f) return fail(L"Could not create a temporary file");
-        size_t at = 0; DWORD n = 0; bool ok = true;
-        while (ok && at < data.size()) { ok = WriteFile(f.get(), data.data() + at, (DWORD)std::min<size_t>(data.size() - at, 1 << 24), &n, nullptr); at += n; }
-        if (!ok || !FlushFileBuffers(f.get())) { DWORD e = GetLastError(); f.reset(); DeleteFileW(tmp.c_str()); return fail(L"Could not write the file", e); }
+        DWORD n = 0; bool ok = true;
+        for (auto data : parts) for (size_t at = 0; ok && at < data.size(); at += n) ok = WriteFile(f.get(), data.data() + at, (DWORD)std::min<size_t>(data.size() - at, 1 << 24), &n, nullptr) && n;
+        if (!ok || (durable && !FlushFileBuffers(f.get()))) { DWORD e = GetLastError(); f.reset(); DeleteFileW(tmp.c_str()); return fail(L"Could not write the file", e); }
     }
     for (int i = 0;; ++i) {   // antivirus and indexers can hold the old file open for a moment
-        if (MoveFileExW(tmp.c_str(), longPath(path).c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return {};
+        if (MoveFileExW(tmp.c_str(), longPath(path).c_str(), MOVEFILE_REPLACE_EXISTING | (durable ? MOVEFILE_WRITE_THROUGH : 0u))) return {};
         DWORD e = GetLastError();
         if (i == 20 || (e != ERROR_ACCESS_DENIED && e != ERROR_SHARING_VIOLATION)) { DeleteFileW(tmp.c_str()); return fail(L"Could not replace the file", e); }
         Sleep(25);
