@@ -45,6 +45,7 @@ function(wincore_app name title icon)   # extra arguments: source folder, then W
   target_link_libraries(${name} PRIVATE ui)
 endfunction()
 wincore_app(wincore-search "WinCore Search" search search WIN32)
+wincore_app(wincore-disk "WinCore Disk Space" disk disk WIN32)
 
 enable_testing()
 file(GLOB TESTS CONFIGURE_DEPENDS tests/*.cpp tests/*.h)

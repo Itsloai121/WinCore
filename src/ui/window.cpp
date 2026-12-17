@@ -4,6 +4,7 @@
 #include "core/text.h"
 #include <dwmapi.h>
 #include <ole2.h>
+#include <shobjidl.h>
 #include <uxtheme.h>
 #include <windowsx.h>
 #include <algorithm>
@@ -156,7 +157,11 @@ LRESULT Window::handle(UINT m, WPARAM w, LPARAM l) {
 static LRESULT CALLBACK listProc(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR, DWORD_PTR data) {
     if (m == WM_NOTIFY && reinterpret_cast<NMHDR*>(l)->code == NM_CUSTOMDRAW) {
         auto* d = reinterpret_cast<NMCUSTOMDRAW*>(l); auto* p = reinterpret_cast<const Palette*>(data);
-        if (d->dwDrawStage == CDDS_PREPAINT) return CDRF_NOTIFYITEMDRAW;
+        if (d->dwDrawStage == CDDS_PREPAINT) return CDRF_NOTIFYITEMDRAW | CDRF_NOTIFYPOSTPAINT;
+        if (d->dwDrawStage == CDDS_POSTPAINT && !p->contrast) {   // the empty part right of the last column
+            HWND head = d->hdr.hwndFrom; RECT all, last{}; GetClientRect(head, &all); if (int n = Header_GetItemCount(head)) Header_GetItemRect(head, n - 1, &last);
+            all.left = last.right; HBRUSH b = CreateSolidBrush(ref(p->panel)); FillRect(d->hdc, &all, b); DeleteObject(b); return CDRF_DODEFAULT;
+        }
         if (d->dwDrawStage == CDDS_ITEMPREPAINT && !p->contrast) {
             HBRUSH b = CreateSolidBrush(ref(d->uItemState & CDIS_HOT ? p->hot : p->panel)); FillRect(d->hdc, &d->rc, b); DeleteObject(b);
             wchar_t t[128]; HDITEMW i{}; i.mask = HDI_TEXT | HDI_FORMAT; i.pszText = t; i.cchTextMax = 128;
@@ -256,6 +261,35 @@ void tell(HWND owner, const std::wstring& title, const std::wstring& text, bool 
     c.pszWindowTitle = L"WinCore"; c.pszMainInstruction = title.c_str(); c.pszContent = text.c_str(); c.pszMainIcon = error ? TD_ERROR_ICON : TD_INFORMATION_ICON;
     TaskDialogIndirect(&c, nullptr, nullptr, nullptr);
 }
+void Window::appear(bool quiet) const {
+    if (quiet) { SetWindowLongPtrW(h_, GWL_EXSTYLE, GetWindowLongPtrW(h_, GWL_EXSTYLE) | WS_EX_NOACTIVATE); ShowWindow(h_, SW_SHOWNOACTIVATE); }
+    else { ShowWindow(h_, SW_SHOW); SetForegroundWindow(h_); }
+}
+std::optional<std::wstring> pickFolder(HWND owner, const std::wstring& title) {
+    ComPtr<IFileOpenDialog> d; DWORD o = 0; ComPtr<IShellItem> i; ComMem p;
+    if (FAILED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&d)))) return {};
+    d->GetOptions(&o); d->SetOptions(o | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM); d->SetTitle(title.c_str());
+    if (FAILED(d->Show(owner)) || FAILED(d->GetResult(&i)) || FAILED(i->GetDisplayName(SIGDN_FILESYSPATH, p.put()))) return {};
+    return p.get();
+}
+void copyText(HWND owner, const std::wstring& s) {
+    if (!OpenClipboard(owner)) return;
+    EmptyClipboard();
+    if (HGLOBAL m = GlobalAlloc(GMEM_MOVEABLE, (s.size() + 1) * 2)) { memcpy(GlobalLock(m), s.c_str(), (s.size() + 1) * 2); GlobalUnlock(m); if (!SetClipboardData(CF_UNICODETEXT, m)) GlobalFree(m); }
+    CloseClipboard();
+}
+void setRows(HWND l, int n, bool keep) {
+    ListView_SetItemCountEx(l, n, LVSICF_NOSCROLL);
+    if (!keep) { ListView_SetItemState(l, -1, 0, LVIS_SELECTED | LVIS_FOCUSED); if (n) { ListView_SetItemState(l, 0, LVIS_FOCUSED, LVIS_FOCUSED); ListView_EnsureVisible(l, 0, FALSE); } }
+    InvalidateRect(l, nullptr, FALSE);
+}
+std::vector<int> selectedRows(HWND l) { std::vector<int> v; for (int i = -1; (i = ListView_GetNextItem(l, i, LVNI_SELECTED)) >= 0;) v.push_back(i); return v; }
+void selectRow(HWND l, int r) { ListView_SetItemState(l, -1, 0, LVIS_SELECTED); ListView_SetItemState(l, r, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED); ListView_EnsureVisible(l, r, FALSE); }
+void sortArrow(HWND l, int col, bool desc) {
+    HWND h = ListView_GetHeader(l);
+    for (int i = 0, n = Header_GetItemCount(h); i < n; ++i) { HDITEMW d{}; d.mask = HDI_FORMAT; Header_GetItem(h, i, &d); d.fmt = (d.fmt & ~(HDF_SORTUP | HDF_SORTDOWN)) | (i != col ? 0 : desc ? HDF_SORTDOWN : HDF_SORTUP); Header_SetItem(h, i, &d); }
+}
+void giveText(NMLVDISPINFOW* d, const std::wstring& s) { if (d->item.mask & LVIF_TEXT) wcsncpy_s(d->item.pszText, (size_t)d->item.cchTextMax, s.c_str(), _TRUNCATE); }
 std::optional<Hotkey> parseHotkey(std::wstring_view text) {
     Hotkey k;
     for (auto& raw : split(text, L'+')) {

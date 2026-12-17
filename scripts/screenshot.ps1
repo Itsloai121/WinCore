@@ -2,7 +2,8 @@
 #   screenshot.ps1 wincore-search -Arguments '--pin','--query','report' -Out shot.png [-Settings '{"general":{"appearance":"dark"}}']
 # Only the program's own window is captured, never the rest of the screen.
 param([Parameter(Mandatory)][string]$Program, [string[]]$Arguments = @(), [Parameter(Mandatory)][string]$Out, [string]$Settings,
-      [int]$Wait = 1500, [string]$Config = 'Release', [int]$Width = 0, [int]$Height = 0, [string]$DataDir)
+      [int]$Wait = 1500, [string]$Config = 'Release', [int]$Width = 0, [int]$Height = 0, [string]$DataDir,
+      [int[]]$Press = @(), [int]$After = 1000)   # Press: ids of buttons to press before the picture
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 Add-Type -ReferencedAssemblies System.Drawing @'
@@ -42,6 +43,7 @@ try {
     if ($h -eq [IntPtr]::Zero) { throw "$Program showed no window (exit code $($p.ExitCode))" }
     if ($Width) { [void][Shot]::SetWindowPos($h, [IntPtr]::Zero, 0, 0, $Width, $Height, 0x16) }
     Start-Sleep -Milliseconds $Wait
+    foreach ($id in $Press) { [void][Shot]::PostMessage($h, 0x111, [IntPtr]$id, [IntPtr]::Zero); Start-Sleep -Milliseconds $After }
     [Shot]::Save($h, $Out)
     $p.Refresh(); "{0}: {1:n1} MB private memory, {2:n2} s processor time" -f $Program, ($p.PrivateMemorySize64 / 1MB), $p.TotalProcessorTime.TotalSeconds
 } finally {

@@ -121,12 +121,6 @@ private:
         ListBox_SetCurSel(list_, rows_.empty() ? -1 : 0);
         SendMessageW(list_, WM_SETREDRAW, TRUE, 0); InvalidateRect(list_, nullptr, TRUE); repaint();
     }
-    void copy(const std::wstring& s) {
-        if (!OpenClipboard(h_)) return;
-        EmptyClipboard();
-        if (HGLOBAL g = GlobalAlloc(GMEM_MOVEABLE, (s.size() + 1) * 2)) { memcpy(GlobalLock(g), s.c_str(), (s.size() + 1) * 2); GlobalUnlock(g); if (!SetClipboardData(CF_UNICODETEXT, g)) GlobalFree(g); }
-        CloseClipboard();
-    }
     void run(bool location, bool admin) {
         int i = ListBox_GetCurSel(list_);
         if (i < 0 || i >= (int)rows_.size()) return;
@@ -139,7 +133,7 @@ private:
             if (a != ui::Answer::First) return;
             s = endProgram(r.pid);
         }
-        else if (r.kind == Row::Sum) copy(r.target);
+        else if (r.kind == Row::Sum) ui::copyText(h_, r.target);
         else if (r.kind == Row::AppRow) s = startApp(r.target);
         else if (r.kind == Row::SettingRow) s = openWithShell(r.target);
         else if (location) {
@@ -161,7 +155,7 @@ private:
             case VK_UP: return go(i - 1);
             case VK_NEXT: return go(i + 8);
             case VK_PRIOR: return go(i - 8);
-            case 'C': { DWORD a, b; SendMessageW(edit_, EM_GETSEL, (WPARAM)&a, (LPARAM)&b); if (ctrl && a == b && i >= 0 && i < n) { copy(rows_[(size_t)i].target); return true; } return false; }
+            case 'C': { DWORD a, b; SendMessageW(edit_, EM_GETSEL, (WPARAM)&a, (LPARAM)&b); if (ctrl && a == b && i >= 0 && i < n) { ui::copyText(h_, rows_[(size_t)i].target); return true; } return false; }
         }
         return false;
     }

@@ -55,6 +55,7 @@ protected:
     void place(HWND c, const Rect& r) const;              // 1/96 inch
     void show(HWND c, bool on) const { ShowWindow(c, on ? SW_SHOWNA : SW_HIDE); }
     void tip(HWND c, const wchar_t* text);
+    void appear(bool quiet) const;                        // quiet: without taking the keyboard, for screenshots
     void repaint() const { InvalidateRect(h_, nullptr, FALSE); }
     void applyLook();
     bool checked(HWND c) const { return SendMessageW(c, BM_GETCHECK, 0, 0) == BST_CHECKED; }
@@ -87,5 +88,13 @@ void tell(HWND owner, const std::wstring& title, const std::wstring& text, bool 
 
 struct Hotkey { UINT modifiers = 0, vk = 0; };
 std::optional<Hotkey> parseHotkey(std::wstring_view text);   // "Ctrl+Alt+F"; needs at least one of Ctrl, Alt, Win
+std::optional<std::wstring> pickFolder(HWND owner, const std::wstring& title);
+void copyText(HWND owner, const std::wstring& s);
+// Virtual lists: the window keeps the rows, the control only asks for what is on screen.
+void setRows(HWND list, int count, bool keepPlace = true);
+std::vector<int> selectedRows(HWND list);
+void selectRow(HWND list, int row);
+void sortArrow(HWND list, int column, bool descending);
+void giveText(NMLVDISPINFOW* d, const std::wstring& s);
 int menu(HWND owner, POINT at, const std::vector<std::pair<int, std::wstring>>& items, const std::vector<int>& checked = {}, const std::vector<int>& disabled = {});   // empty text: a line
 }
