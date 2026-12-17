@@ -28,7 +28,7 @@ try {
     [IO.File]::WriteAllText("$app\third-party-licences.txt", $notice)
     Invoke-Checked "$app\wincore-cli.exe" @('manifest', $app, $version)
     Copy-Item "$PSScriptRoot\package\*" $top
-    Get-ChildItem $top -Recurse | ForEach-Object { $_.LastWriteTimeUtc = $date }
+    @(Get-ChildItem $top -Recurse) + (Get-Item $top) | ForEach-Object { $_.LastWriteTimeUtc = $date }
 
     $tar = "$env:SystemRoot\System32\tar.exe"
     Invoke-Checked $tar @('-a', '-cf', "$dist\$name.zip", '-C', $dist, $name)

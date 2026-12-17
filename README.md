@@ -226,7 +226,7 @@ docs            user guide, building, security, modules, dependencies, design
 |---|---|
 | **What files does it read or change?** | Its own folder `%LOCALAPPDATA%\WinCore`, and files you choose. Search reads names, sizes and dates, not contents. Deleting means the Recycle Bin |
 | **Does it use the internet?** | No. There is no network code in it. No telemetry, no ads, no update check |
-| **Does it need special permissions?** | No. Only for ending a program that runs as administrator, Windows asks you, for that one action |
+| **Does it need special permissions?** | No. WinCore itself never runs as administrator. Windows asks you in [three cases](docs/SECURITY.md#when-windows-asks-for-administrator-rights), for example when you end a program that runs as administrator |
 | **Does it store personal data or passwords?** | No passwords. The index holds your file names, on your computer, in your own folder |
 | **Does it switch off protection?** | Never. Defender, Memory Integrity, Secure Boot, firewall and UAC are not touched |
 

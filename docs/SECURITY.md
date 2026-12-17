@@ -7,7 +7,7 @@ is named, so you can check it instead of believing it.
 
 | Promise | How | Checked by |
 |---|---|---|
-| No administrator rights in normal use | The manifest of every program says `asInvoker`. One thing can ask for rights: ending a program that runs as administrator. Windows shows its own question, then Windows' own `taskkill.exe` ends that one program. No file of WinCore ever gets these rights, because WinCore lies in your user folder, where malware could have changed it. | `ending_with_windows_own_tool` |
+| No part of WinCore runs as administrator | The manifest of every program says `asInvoker`. WinCore lies in your user folder, where malware could have changed it, so none of its files ever asks for these rights. The three cases where Windows asks you are listed [below](#when-windows-asks-for-administrator-rights). | `ending_with_windows_own_tool` |
 | No network use | There is no network code and no network library in the build. | `git grep -iE "winhttp\|wininet\|ws2_32\|WSAStartup" src CMakeLists.txt` finds nothing |
 | Every change to Windows can be undone | The journal (`changes.json`) writes the old value down *before* a change is made. | `journal_*` tests, also after a crash in the middle |
 | Removing WinCore removes only WinCore | Program files are deleted by the list of the release, settings by their names. Everything else in these folders stays. | `setup_install_and_remove`, `setup_removes_only_its_own_settings` |
@@ -19,6 +19,16 @@ is named, so you can check it instead of believing it.
 | Archives cannot write outside their folder | Names that are absolute, climb up with `..`, name a device or a hidden stream are left out. Ways that lead through links are refused. | `archive_hostile_names_stay_inside` |
 | The "came from the internet" mark survives unpacking | It is copied to every unpacked file, so Windows still warns. | `archive_damage_and_mark` |
 | Only signed updates are installed | See below. | `setup_*`; each check was also removed once to see the tests fail |
+
+## When Windows asks for administrator rights
+
+Only after you started one of these, and always with Windows' own question:
+
+| You do this | What gets the rights |
+|---|---|
+| End a program that runs as administrator (Monitor) | Windows' own `taskkill.exe`, for this one program |
+| Change something in a protected folder such as Program Files (Files) | Windows' own file operation, the same as in Explorer |
+| Press `Ctrl+Shift+Enter` on a program (Search) | The program that you chose |
 
 ## Updates
 
