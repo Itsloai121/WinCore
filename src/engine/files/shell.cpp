@@ -77,6 +77,15 @@ Result<Recycled> recycle(HWND owner, const std::vector<std::wstring>& paths) {
     out.cancelled = *r; logInfo(L"{} of {} items moved to the Recycle Bin", out.done.size(), paths.size());
     return out;
 }
+Result<std::wstring> newFolder(HWND owner, const std::wstring& parent) {
+    auto p = freeName(join(parent, L"New folder"));
+    if (CreateDirectoryW(longPath(p).c_str(), nullptr)) return p;
+    if (DWORD e = GetLastError(); e != ERROR_ACCESS_DENIED || !owner) return fail(L"The folder could not be made", e);
+    auto r = perform(owner, FOF_ALLOWUNDO, nullptr, [&](IFileOperation* op) { ComPtr<IShellItem> i; HRESULT h = item(parent, i); return FAILED(h) ? h : op->NewItem(i.Get(), FILE_ATTRIBUTE_DIRECTORY, nameOf(p).c_str(), nullptr, nullptr); });   // Windows asks for administrator rights
+    if (!r) return std::unexpected(r.error());
+    if (!exists(p)) return failWith(L"No folder was made");
+    return p;
+}
 Status rename(HWND owner, const std::wstring& path, const std::wstring& to) {
     if (auto why = badName(to); !why.empty()) return failWith(why);
     if (auto why = protectedReason(path); !why.empty()) return failWith(why);

@@ -31,7 +31,7 @@ file(GLOB_RECURSE ENGINE CONFIGURE_DEPENDS src/engine/*.cpp src/engine/*.h)
 add_library(engine STATIC ${ENGINE})
 target_compile_definitions(engine PRIVATE LIBARCHIVE_STATIC LZMA_API_STATIC)
 target_include_directories(engine SYSTEM PRIVATE "${DEPS}/$<CONFIG>/include")
-target_link_libraries(engine PUBLIC core psapi "${DEPS}/$<CONFIG>/lib/archive.lib" "${DEPS}/$<CONFIG>/lib/lzma.lib" "${DEPS}/$<CONFIG>/lib/libzs$<$<CONFIG:Debug>:d>.lib" bcrypt)
+target_link_libraries(engine PUBLIC core psapi "${DEPS}/$<CONFIG>/lib/archive.lib" "${DEPS}/$<CONFIG>/lib/lzma.lib" "${DEPS}/$<CONFIG>/lib/libzs$<$<CONFIG:Debug>:d>.lib" bcrypt propsys)
 
 file(GLOB UI CONFIGURE_DEPENDS src/ui/*.cpp src/ui/*.h)
 add_library(ui STATIC ${UI})
