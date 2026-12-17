@@ -53,6 +53,7 @@ protected:
     HWND list(int id, DWORD style, std::initializer_list<std::pair<const wchar_t*, float>> columns);
     HWND label(int id, const wchar_t* text, bool dim = false);
     void place(HWND c, const Rect& r) const;              // 1/96 inch
+    void stretchColumn(HWND list, int column, float least) const;   // gives one column the room the others leave
     void show(HWND c, bool on) const { ShowWindow(c, on ? SW_SHOWNA : SW_HIDE); }
     void tip(HWND c, const wchar_t* text);
     void appear(bool quiet) const;                        // quiet: without taking the keyboard, for screenshots
@@ -69,7 +70,7 @@ private:
     static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l);
     struct Info { Button kind; wchar_t glyph; };
     std::unordered_map<HWND, Info> buttons_; std::unordered_map<HWND, bool> labels_; std::vector<HWND> edits_, lists_;
-    HWND tips_ = nullptr; HFONT font_ = nullptr; HBRUSH back_ = nullptr, panel_ = nullptr; Canvas small_;
+    HWND tips_ = nullptr, lastFocus_ = nullptr; HFONT font_ = nullptr; HBRUSH back_ = nullptr, panel_ = nullptr; Canvas small_;
     std::shared_ptr<Dispatcher> dispatcher_ = std::make_shared<Dispatcher>();
     LRESULT drawButton(NMCUSTOMDRAW* d); LRESULT drawHeader(NMCUSTOMDRAW* d);
     void makeFonts();

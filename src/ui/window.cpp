@@ -125,6 +125,8 @@ LRESULT Window::handle(UINT m, WPARAM w, LPARAM l) {
             layout(); repaint(); return 0;
         }
         case WM_SETTINGCHANGE: case WM_SYSCOLORCHANGE: case WM_THEMECHANGED: case WM_DWMCOLORIZATIONCOLORCHANGED: if (!(currentPalette(Config::load().str(L"general.appearance")).window == colors_.window)) applyLook(); return 0;
+        case WM_ACTIVATE: if (HWND f = GetFocus(); LOWORD(w) == WA_INACTIVE && IsChild(h_, f)) lastFocus_ = f; break;
+        case WM_SETFOCUS: if (IsChild(h_, lastFocus_)) SetFocus(lastFocus_); return 0;   // Windows gives a window that comes back the keyboard, but not its control
         case WM_ERASEBKGND: return 1;
         case WM_PRINTCLIENT: case WM_PAINT: {
             PAINTSTRUCT p{}; HDC dc = m == WM_PAINT ? BeginPaint(h_, &p) : (HDC)w;
@@ -240,6 +242,11 @@ HWND Window::list(int id, DWORD style, std::initializer_list<std::pair<const wch
     return h;
 }
 void Window::place(HWND c, const Rect& r) const { SetWindowPos(c, nullptr, px(r.x), px(r.y), px(r.w), px(r.h), SWP_NOZORDER | SWP_NOACTIVATE); }
+void Window::stretchColumn(HWND l, int col, float least) const {
+    RECT r; GetWindowRect(l, &r); int rest = r.right - r.left - GetSystemMetricsForDpi(SM_CXVSCROLL, (UINT)std::lround(96 * scale_)) - px(2), n = Header_GetItemCount(ListView_GetHeader(l));
+    for (int i = 0; i < n; ++i) if (i != col) rest -= ListView_GetColumnWidth(l, i);
+    if (int w = std::max(rest, px(least)); w != ListView_GetColumnWidth(l, col)) ListView_SetColumnWidth(l, col, w);
+}
 void Window::tip(HWND c, const wchar_t* text) {
     if (!tips_) tips_ = CreateWindowExW(WS_EX_TOPMOST, TOOLTIPS_CLASSW, nullptr, WS_POPUP | TTS_NOPREFIX | TTS_ALWAYSTIP, 0, 0, 0, 0, h_, nullptr, GetModuleHandleW(nullptr), nullptr);
     TTTOOLINFOW t{sizeof t}; t.uFlags = TTF_IDISHWND | TTF_SUBCLASS; t.hwnd = h_; t.uId = (UINT_PTR)c; t.lpszText = const_cast<wchar_t*>(text);

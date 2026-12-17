@@ -15,6 +15,7 @@ public:
     // All of these answer at once with what is known, and null (or -1) while the icon is still loading.
     HICON file(const std::wstring& path, bool folder);          // 32 units; one icon per file type, programs have their own
     int systemIndex(const std::wstring& path, bool folder);     // position in Windows' shared image list
+    int placeIndex(const std::wstring& path);                   // the same for drives and special folders, with their own icon; empty: This PC
     HBITMAP app(const std::wstring& id, int px);                // id: name inside the shell's Apps folder
     HBITMAP thumbnail(const std::wstring& path, int px);        // what Explorer would show for this file
     static HIMAGELIST systemImages(bool large);

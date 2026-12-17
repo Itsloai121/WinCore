@@ -23,6 +23,7 @@ const Icons::Loaded& Icons::type(const std::wstring& path, bool folder) {
 }
 HICON Icons::file(const std::wstring& p, bool folder) { return type(p, folder).icon; }
 int Icons::systemIndex(const std::wstring& p, bool folder) { return type(p, folder).index; }
+int Icons::placeIndex(const std::wstring& p) { return get({L"l" + p, p.empty() ? L"::{20D04FE0-3AEA-1069-A2D8-08002B30309D}" : p, 4, 0, true}).index; }
 HBITMAP Icons::app(const std::wstring& id, int px) { return get({L"a" + std::to_wstring(px) + id, L"shell:AppsFolder\\" + id, 2, px}).bitmap; }
 HBITMAP Icons::thumbnail(const std::wstring& p, int px) { return get({L"p" + std::to_wstring(px) + p, p, 3, px}).bitmap; }
 HIMAGELIST Icons::systemImages(bool large) {
@@ -40,6 +41,10 @@ void Icons::run() {
             if (j.kind == 1) SHGetFileInfoW(j.path.c_str(), a, &s, sizeof s, fl);
             if (!s.hIcon) SHGetFileInfoW(nameOf(j.path).c_str(), a, &s, sizeof s, fl | SHGFI_USEFILEATTRIBUTES);
             r.icon = s.hIcon; r.index = s.hIcon ? s.iIcon : -1;
+        } else if (j.kind == 4) {
+            SHFILEINFOW s{}; PIDLIST_ABSOLUTE id = nullptr;
+            if (SUCCEEDED(SHParseDisplayName(j.path.c_str(), nullptr, &id, 0, nullptr)) && SHGetFileInfoW((PCWSTR)id, 0, &s, sizeof s, SHGFI_PIDL | SHGFI_SYSICONINDEX | SHGFI_SMALLICON)) r.index = s.iIcon;
+            CoTaskMemFree(id);
         } else {
             ComPtr<IShellItemImageFactory> f; SIZE z{j.px, j.px};
             if (SUCCEEDED(SHCreateItemFromParsingName(j.path.c_str(), nullptr, IID_PPV_ARGS(&f)))) f->GetImage(z, j.kind == 2 ? SIIGBF_ICONONLY : SIIGBF_RESIZETOFIT, &r.bitmap);

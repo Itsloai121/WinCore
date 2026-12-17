@@ -48,9 +48,10 @@ function(wincore_app name title icon)   # extra arguments: source folder, then W
 endfunction()
 wincore_app(wincore-search "WinCore Search" search search WIN32)
 wincore_app(wincore-disk "WinCore Disk Space" disk disk WIN32)
+wincore_app(wincore-files "WinCore Files" files files WIN32)
 
 enable_testing()
 file(GLOB TESTS CONFIGURE_DEPENDS tests/*.cpp tests/*.h)
-add_executable(tests ${TESTS})
+add_executable(tests ${TESTS} src/apps/files/exchange.cpp)   # the parts of the windows that can be tested without one
 target_link_libraries(tests PRIVATE ui)
 add_test(NAME all COMMAND tests)
