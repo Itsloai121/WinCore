@@ -4,7 +4,7 @@
 
 - Windows 10 (1809 or newer) or Windows 11, 64-bit
 - Visual Studio 2022 or its Build Tools, with "Desktop development with C++" and a Windows 10/11 SDK
-- Git, and about 2 GB of free space
+- About 2 GB of free space. Git only for making the source ZIP of a release
 
 ## Build and test
 
@@ -27,6 +27,7 @@ the real programs on an invisible desktop, so nothing pops up and your keyboard 
 | `scripts\build.ps1 -Config Debug` | Debug build |
 | `scripts\build.ps1 -Test -Filter archive` | Build, then only tests with "archive" in their name |
 | `tests\ui\hub_test.ps1 -Shots C:\pics` | One window test, with pictures of the windows |
+| `tests\real_install_test.ps1` | Installs `dist\` for you, uses it, removes it, and compares Windows before and after. The bar appears for some seconds. It refuses to run when WinCore is already installed |
 | Environment variable `WINCORE_DATA_DIR` | Another folder for settings, so your own stay untouched |
 
 Warnings are errors (`/W4 /WX`).
@@ -65,11 +66,11 @@ versions are refused.
 
 ## Check that a release comes from this source
 
-Programs are linked without the time of the build (`/Brepro`), so the same source with the same tools gives the same bytes:
+Neither the time nor the folder of the build gets into the programs, so the same source with the same tools gives the same bytes:
 
-1. Unpack `WinCore-<version>-source.zip` into any folder and run `scripts\build.ps1` there (with the same public key in
-   `-DWINCORE_UPDATE_KEY`, if the release has one).
-2. Compare the SHA-256 of your programs with `program\manifest.json` of the release.
+1. Unpack `WinCore-<version>-source.zip` into any folder and run `scripts\package.ps1` there (with the same `-UpdateKey`, if
+   the release has one).
+2. Compare `dist\WinCore-<version>-x64\program\manifest.json` with the one of the release. It lists the SHA-256 of every program.
 
 They are the same when the compiler version is the same. `manifest.json` is plain text. Compiler used for 0.1.0:
 MSVC 14.44, SDK 10.0.26100.

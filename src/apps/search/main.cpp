@@ -141,7 +141,7 @@ private:
         else if (location) {
             auto files = join(exeFolder(), L"wincore-files.exe");
             if (exists(files)) { if (auto p = runProgram(files, {L"--select", r.target}); !p) s = std::unexpected(p.error()); }
-            else s = openWithShell(L"explorer.exe", L"/select," + quoteArg(r.target));
+            else s = openWithShell(join(knownFolder(FOLDERID_Windows), L"explorer.exe"), L"/select," + quoteArg(r.target));
         }
         else s = openWithShell(r.target, {}, admin && extOf(r.target) == L"exe" ? L"runas" : nullptr);
         if (!s) { bool p = std::exchange(pin_, true); ui::tell(h_, L"Could not open " + r.title, s.error().text(), true); pin_ = p; return; }

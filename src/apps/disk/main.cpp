@@ -9,6 +9,7 @@
 #include "engine/files/shell.h"
 #include "ui/icons.h"
 #include <windowsx.h>
+#include <shlobj.h>
 #include <algorithm>
 #include <map>
 #include <thread>
@@ -93,7 +94,7 @@ private:
     void showInFolder() {
         auto c = chosen(); if (c.size() != 1) return;
         auto p = tree_->path(c[0]), files = join(exeFolder(), L"wincore-files.exe"); Status s;
-        if (exists(files)) { if (auto r = runProgram(files, {L"--select", p}); !r) s = std::unexpected(r.error()); } else s = openWithShell(L"explorer.exe", L"/select," + quoteArg(p));
+        if (exists(files)) { if (auto r = runProgram(files, {L"--select", p}); !r) s = std::unexpected(r.error()); } else s = openWithShell(join(knownFolder(FOLDERID_Windows), L"explorer.exe"), L"/select," + quoteArg(p));
         if (!s) ui::tell(h_, L"Could not show the folder", s.error().text(), true);
     }
     void remove() {

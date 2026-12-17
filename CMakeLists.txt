@@ -16,8 +16,10 @@ set(WINCORE_UPDATE_KEY "" CACHE STRING "Public key for update packages")
 
 add_compile_definitions(UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX STRICT _WIN32_WINNT=0x0A00 NTDDI_VERSION=0x0A00000C
   WINCORE_VERSION="${PROJECT_VERSION}" WINCORE_UPDATE_KEY="${WINCORE_UPDATE_KEY}")
-# Warnings are errors. /Brepro leaves out timestamps, so the same source gives the same program.
-add_compile_options(/W4 /WX /utf-8 /permissive- /MP /guard:cf /Zc:__cplusplus /Brepro "$<$<CONFIG:Release>:/O2;/Gy;/Gw;/GL>" "$<$<CONFIG:Debug>:/RTC1>")
+# Warnings are errors. The same source gives the same program, byte for byte: /Brepro leaves out the time, and /pathmap the folder,
+# which the compiler otherwise mixes into the hidden names of everything in an unnamed namespace.
+file(TO_NATIVE_PATH "${CMAKE_SOURCE_DIR}" NATIVE_ROOT)
+add_compile_options(/W4 /WX /utf-8 /permissive- /MP /guard:cf /Zc:__cplusplus /Brepro /experimental:deterministic "/pathmap:${NATIVE_ROOT}=." "$<$<CONFIG:Release>:/O2;/Gy;/Gw;/GL>" "$<$<CONFIG:Debug>:/RTC1>")
 # DEPENDENTLOADFLAG: Windows' libraries only from System32, also before the program's first line runs.
 add_link_options(/DEPENDENTLOADFLAG:0x800 /guard:cf /CETCOMPAT /DYNAMICBASE /HIGHENTROPYVA /NXCOMPAT /Brepro "$<$<CONFIG:Release>:/LTCG;/OPT:REF;/OPT:ICF;/INCREMENTAL:NO>")
 

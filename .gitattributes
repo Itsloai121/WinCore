@@ -5,3 +5,4 @@
 *.ico binary
 *.png binary
 *.cmd text eol=crlf
+scripts/source-date.txt export-subst

@@ -11,10 +11,11 @@
 #include <thread>
 using namespace wc; using namespace wc::monitor;
 TEST(monitor_numbers) {
-    Sampler s; s.totals(); s.processes(); std::atomic<bool> stop{false}; std::jthread busy([&] { while (!stop) YieldProcessor(); }); Sleep(600); auto t = s.totals(); auto v = s.processes(); stop = true;
+    auto used = [] { FILETIME a, b, k, u; GetProcessTimes(GetCurrentProcess(), &a, &b, &k, &u); return ((uint64_t)k.dwHighDateTime << 32 | k.dwLowDateTime) + ((uint64_t)u.dwHighDateTime << 32 | u.dwLowDateTime); };
+    Sampler s; s.totals(); s.processes(); auto c0 = used(); auto t0 = GetTickCount64(); std::atomic<bool> stop{false}; std::jthread busy([&] { while (!stop) YieldProcessor(); }); Sleep(600); auto t = s.totals(); auto v = s.processes(); double real = (used() - c0) / 100.0 / (double)(GetTickCount64() - t0) / GetActiveProcessorCount(ALL_PROCESSOR_GROUPS); stop = true;
     CHECK(t.cpu > 0 && t.cpu <= 100); CHECK(t.memoryTotal > 1ull << 30); CHECK(t.memoryUsed > 0 && t.memoryUsed < t.memoryTotal); CHECK(t.commitUsed <= t.commitLimit); CHECK(t.disk <= 100);
     CHECK(v.size() > 10); auto me = std::ranges::find(v, GetCurrentProcessId(), &Process::pid); REQUIRE(me != v.end()); CHECK(iequals(me->name, L"tests.exe")); CHECK(!me->user.empty()); CHECK(me->memory > 500000 && me->memory < 2ull << 30);
-    double one = 100.0 / (double)GetActiveProcessorCount(ALL_PROCESSOR_GROUPS); CHECK(me->cpu > one * 0.5); CHECK(me->cpu < one * 2.5);   // one busy thread
+    CHECK(real > 0.1); CHECK(me->cpu > real * 0.7); CHECK(me->cpu < real * 1.4);   // compared with what Windows gave this program, so a busy computer does not matter
     CHECK(std::ranges::none_of(v, [](auto& p) { return p.pid == 0; })); CHECK(!processorName().empty());
 }
 TEST(monitor_chart_top) { CHECK_EQ(niceTop(0), 1.0); CHECK_EQ(niceTop(1), 1.0); CHECK_EQ(niceTop(1.2), 2.0); CHECK_EQ(niceTop(48), 50.0); CHECK_EQ(niceTop(51), 100.0); CHECK_EQ(niceTop(100), 100.0); CHECK_EQ(niceTop(-3), 1.0); }

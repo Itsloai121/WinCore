@@ -1,5 +1,7 @@
 # Downloads the pinned tools and libraries (about 66 MB), checks every hash, and builds the archive libraries.
 # Safe to run again: anything already present and correct is kept. Works offline once .tools\downloads is filled.
+#   get-deps.ps1 [-Config Release|Debug]   without -Config both are built; only the leak check needs Debug
+param([ValidateSet('Release', 'Debug')][string[]]$Config = @('Release', 'Debug'))
 . "$PSScriptRoot\env.ps1"
 $dl = Join-Path $Tools 'downloads'
 New-Item -ItemType Directory -Force $dl | Out-Null
@@ -34,7 +36,7 @@ foreach ($n in 'zlib-1.4', 'xz-5.8.5', 'libarchive-3.8.11') {
 # Static libraries with the static C runtime, so WinCore needs no redistributable. One prefix per configuration.
 $common = @('-G', 'Visual Studio 17 2022', '-A', 'x64', '-DBUILD_SHARED_LIBS=OFF', '-DCMAKE_POLICY_DEFAULT_CMP0091=NEW',
             '-DCMAKE_C_FLAGS=/guard:cf', '-Wno-dev')
-foreach ($cfg in 'Release', 'Debug') {
+foreach ($cfg in $Config) {
     $prefix = Join-Path $Tools "deps\$cfg"
     $rt = if ($cfg -eq 'Debug') { 'MultiThreadedDebug' } else { 'MultiThreaded' }
     $opts = @{
