@@ -10,6 +10,7 @@ public class Drive : IDisposable {
   [StructLayout(LayoutKind.Sequential)] struct LVITEM { public uint mask; public int item, sub; public uint state, stateMask; public IntPtr text; public int max, image; public IntPtr param; public int indent, group; public uint cols; public IntPtr pcols, fmt; public int g2; }
   delegate bool Cb(IntPtr h, IntPtr l);
   [DllImport("user32", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr CreateDesktopW(string n, IntPtr a, IntPtr b, int f, uint access, IntPtr s);
+  [DllImport("user32")] static extern int GetWindowLongW(IntPtr h, int i);
   [DllImport("user32")] public static extern int CountClipboardFormats();
   [DllImport("user32")] static extern bool CloseDesktop(IntPtr d);
   [DllImport("user32", SetLastError = true)] static extern bool SetThreadDesktop(IntPtr d);
@@ -63,6 +64,7 @@ public class Drive : IDisposable {
   public string Title() { return On(() => Text1(Main)); }
   public void Type(int id, string s) { On(() => { IntPtr r; SendText(GetDlgItem(Main, id), 12, IntPtr.Zero, s, 2, 3000, out r); return 0; }); }
   public bool Enabled(int id) { return On(() => IsWindowEnabled(GetDlgItem(Main, id))); }
+  public long Style(int id) { return On(() => (long)GetWindowLongW(GetDlgItem(Main, id), -16)); }
   public bool Visible(int id) { return On(() => IsWindowVisible(GetDlgItem(Main, id))); }
   public void Press(int id) { On(() => PostMessageW(Main, 0x111, (IntPtr)id, GetDlgItem(Main, id))); Thread.Sleep(150); }
   public void Key(int id, int vk) { On(() => { var h = id == 0 ? Main : GetDlgItem(Main, id); if (id != 0) { int p; uint t = GetWindowThreadProcessId(h, out p), me = GetCurrentThreadId(); AttachThreadInput(me, t, true); SetFocus(h); AttachThreadInput(me, t, false); } PostMessageW(h, 0x100, (IntPtr)vk, IntPtr.Zero); return PostMessageW(h, 0x101, (IntPtr)vk, IntPtr.Zero); }); Thread.Sleep(150); }

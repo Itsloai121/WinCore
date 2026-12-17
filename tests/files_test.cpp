@@ -96,3 +96,17 @@ TEST(archive_damage_and_mark) {
     r = extract(z, join(f, L"t")); CHECK(r.ok()); CHECK(get(join(f, L"t\\a.txt:Zone.Identifier")).find("ZoneId=3") != std::string::npos);
     ExtractOptions o; o.keepFree = UINT64_MAX; r = extract(z, join(f, L"t2"), o); CHECK_EQ(r.files, 0ull); CHECK_EQ(count(join(f, L"t2")), 0);   // stops before the drive is full
 }
+// Small files are written by several threads, so the order on the disk is not the order in the archive.
+TEST(archive_many_small_files) {
+    auto f = test::folder(), z = join(f, L"many.zip"), to = join(f, L"to"); std::vector<std::pair<std::string, std::string>> v; for (int i = 0; i < 700; ++i) v.push_back({std::format("d{}/f{}.txt", i % 7, i), std::format("content {}", i)});
+    v.push_back({"same.txt", "first"}); v.push_back({"SAME.txt", "second"});         // one name for Windows
+    v.push_back({"thing", "a file"}); v.push_back({"thing/below.txt", "needs a folder with that name"}); put(z, zipOf(v));
+    auto r = extract(z, to); CHECK_EQ(r.files, 702ull); CHECK_EQ(r.skipped, 1ull); CHECK_EQ(r.failed.size(), 1u); CHECK_EQ(get(join(to, L"same.txt")), "first"); CHECK_EQ(get(join(to, L"thing")), "a file"); CHECK_EQ(count(to, L".part"), 0);
+    int wrong = 0; for (int i = 0; i < 700; ++i) wrong += get(join(to, std::format(L"d{}\\f{}.txt", i % 7, i))) != std::format("content {}", i); CHECK_EQ(wrong, 0);
+    int asked = 0; ExtractOptions o; o.ask = [&](const std::wstring&, const std::wstring&, bool& all) { ++asked; all = true; return Conflict::Replace; }; put(join(to, L"d0\\f0.txt"), "old"); r = extract(z, to, o); CHECK_EQ(asked, 1); CHECK_EQ(get(join(to, L"d0\\f0.txt")), "content 0"); CHECK_EQ(get(join(to, L"same.txt")), "second");
+}
+TEST(archive_stop_leaves_no_half_files) {
+    auto f = test::folder(), z = join(f, L"many.zip"), to = join(f, L"to"); std::vector<std::pair<std::string, std::string>> v; for (int i = 0; i < 3000; ++i) v.push_back({std::format("f{}.txt", i), std::string(5000, 'x')}); put(z, zipOf(v));
+    CopyProgress p; std::atomic<bool> stop{false}; std::jthread t([&](std::stop_token s) { while (!s.stop_requested() && p.files < 20) Sleep(1); stop = true; }); auto r = extractArchive(z, to, {}, p, stop); t.request_stop(); t.join();
+    CHECK(r.cancelled); CHECK(r.files >= 20 && r.files < 3000); CHECK_EQ(count(to, L".part"), 0); CHECK_EQ((uint64_t)count(to), r.files); int wrong = 0; listFolder(to, [&](const DirEntry& d) { wrong += d.size != 5000; return true; }); CHECK_EQ(wrong, 0);
+}

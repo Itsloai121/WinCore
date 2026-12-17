@@ -64,3 +64,6 @@ file(GLOB TESTS CONFIGURE_DEPENDS tests/*.cpp tests/*.h)
 add_executable(tests ${TESTS} src/apps/files/exchange.cpp src/apps/app.manifest)   # the parts of the windows that can be tested without one
 target_link_libraries(tests PRIVATE ui)
 add_test(NAME all COMMAND tests)
+
+add_executable(bench EXCLUDE_FROM_ALL bench/main.cpp src/apps/app.manifest)   # cmake --build build --target bench
+target_link_libraries(bench PRIVATE ui)

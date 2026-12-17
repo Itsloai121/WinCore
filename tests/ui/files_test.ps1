@@ -11,6 +11,7 @@ try {
     $r = $a.Rows($List); Check "folders first, numbers in order: $($r -join ', ')" ($r[0] -eq 'sub' -and $r.IndexOf("$arabic file 9.txt") -lt $r.IndexOf("$arabic file 10.txt"))
     Check 'title' ($a.Title() -eq 'work - Files'); Check 'no preview box without a selection' (-not $a.Visible($Preview)); Check 'cannot rename nothing' (-not $a.Enabled($Rename))
     $a.Select($List, $r.IndexOf('a.txt')); Check 'text preview' (Wait-For { $a.Text($Preview).StartsWith('hello text') }); Check 'can rename one file' $a.Enabled($Rename)
+    foreach ($w in 1180, 700) { $a.Size($w, 700); Check "no sideways scrolling in a window of $w" (-not ($a.Style($List) -band 0x100000)) }; $a.Size(1600, 900); Check 'the type column comes back' ($a.Send($List, 0x101D, 2, 0) -gt 100)
     if ($Shots) { Start-Sleep 1; $a.Shot("$Shots\files-preview.png") }
 
     $a.Key($Search, 35); Check 'keys go to the search box' ($a.Focused() -eq $Search); [void]$a.Send(0, 6, 0, 0); [void]$a.Send(0, 6, 1, 0); Check "switching away and back keeps the place: $($a.Focused())" ($a.Focused() -eq $Search)

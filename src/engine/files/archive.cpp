@@ -7,7 +7,11 @@
 #include <archive_entry.h>
 #include <clocale>
 #include <algorithm>
+#include <condition_variable>
+#include <deque>
 #include <format>
+#include <mutex>
+#include <thread>
 #include <unordered_set>
 namespace wc::files {
 namespace {
@@ -53,15 +57,54 @@ Result<std::vector<ArchiveItem>> listArchive(const std::wstring& file, const std
     }
     return v;
 }
+// The last steps for a file that is complete under its temporary name: date, "came from the internet" mark, real name.
+static std::optional<Error> settle(const std::wstring& tmp, const std::wstring& to, bool replace, const std::string& mark, const std::optional<FILETIME>& when) {
+    if (!mark.empty()) { Handle z(CreateFileW((longPath(tmp) + L":Zone.Identifier").c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr)); DWORD w; if (z) WriteFile(z.get(), mark.data(), (DWORD)mark.size(), &w, nullptr); }
+    if (when) { Handle f(CreateFileW(longPath(tmp).c_str(), FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr)); if (f) SetFileTime(f.get(), nullptr, nullptr, &*when); }
+    if (!MoveFileExW(longPath(tmp).c_str(), longPath(to).c_str(), replace ? MOVEFILE_REPLACE_EXISTING : 0)) return Error{GetLastError(), L"Could not be given its name"};
+    return {};
+}
+static std::wstring partName(const std::wstring& to) { static std::atomic<uint32_t> serial{0}; return join(parentOf(to), std::format(L".~wincore-{}-x{}.part", GetCurrentProcessId(), ++serial)); }
+// Small files are unpacked into memory and written by several threads: creating a file takes far longer than filling it,
+// above all because virus scanners look at each one.
+class Writers {
+public:
+    struct Job { std::wstring to, shown; std::string data; std::optional<FILETIME> when; };
+    static constexpr size_t kSmall = 1 << 20;
+    Writers(const std::string& mark, const std::atomic<bool>& stop, std::function<void(const Job&, std::optional<Error>)> done) : mark_(mark), stop_(stop), done_(std::move(done)) {}
+    ~Writers() { { std::scoped_lock l(m_); quit_ = true; } wake_.notify_all(); }   // the threads finish what is left and are joined
+    void add(Job j) {
+        std::unique_lock l(m_); space_.wait(l, [&] { return open_ < 512 && bytes_ < (32u << 20); }); bytes_ += j.data.size(); ++open_; jobs_.push_back(std::move(j));
+        if (threads_.size() < std::min<size_t>(jobs_.size(), std::clamp(std::thread::hardware_concurrency() / 2, 2u, 8u))) threads_.emplace_back([this] { work(); });
+        wake_.notify_one();
+    }
+    void drain() { std::unique_lock l(m_); space_.wait(l, [&] { return open_ == 0; }); }
+private:
+    const std::string& mark_; const std::atomic<bool>& stop_; std::function<void(const Job&, std::optional<Error>)> done_;
+    std::mutex m_; std::condition_variable wake_, space_; std::deque<Job> jobs_; size_t open_ = 0, bytes_ = 0; bool quit_ = false; std::vector<std::jthread> threads_;
+    void work() {
+        for (;;) {
+            Job j; { std::unique_lock l(m_); wake_.wait(l, [&] { return quit_ || !jobs_.empty(); }); if (jobs_.empty()) return; j = std::move(jobs_.front()); jobs_.pop_front(); }
+            if (!stop_) done_(j, write(j));
+            { std::scoped_lock l(m_); --open_; bytes_ -= j.data.size(); } space_.notify_all();
+        }
+    }
+    std::optional<Error> write(const Job& j) const {
+        auto tmp = partName(j.to); { Handle f(CreateFileW(longPath(tmp).c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr)); if (!f) return Error{GetLastError(), L"Could not be written"}; DWORD w = 0; if (!WriteFile(f.get(), j.data.data(), (DWORD)j.data.size(), &w, nullptr) || w != j.data.size()) { DWORD e = GetLastError(); f.reset(); DeleteFileW(longPath(tmp).c_str()); return Error{e, L"Could not be written"}; } }
+        auto bad = settle(tmp, j.to, false, mark_, j.when); if (bad) DeleteFileW(longPath(tmp).c_str()); return bad;
+    }
+};
 CopyResult extractArchive(const std::wstring& file, const std::wstring& toFolder, const ExtractOptions& o, CopyProgress& p, const std::atomic<bool>& stop) {
-    CopyResult r; auto bad = [&](const std::wstring& n, Error e) { if (e.code == ERROR_ACCESS_DENIED) r.denied = true; r.failed.push_back({n, std::move(e)}); };
+    CopyResult r; std::mutex rm; auto bad = [&](const std::wstring& n, Error e) { std::scoped_lock l(rm); if (e.code == ERROR_ACCESS_DENIED) r.denied = true; r.failed.push_back({n, std::move(e)}); };
     { auto l = listArchive(file, stop); if (!l) { bad(file, l.error()); return r; } for (auto& i : *l) if (!i.folder && wanted(o.only, i.path)) { ++p.totalFiles; p.totalBytes += i.size; } }
     p.counting = false;
     auto a = openArchive(file); if (!a) { bad(file, a.error()); return r; }
     if (auto m = makeFolders(toFolder); !m) { bad(toFolder, m.error()); return r; }
     std::string mark; if (auto z = readFile(file + L":Zone.Identifier", 64 << 10)) mark = *z;
-    std::optional<Conflict> always; std::vector<std::pair<std::wstring, FILETIME>> dates; archive_entry* e; std::vector<char> unused; uint32_t serial = 0; uint64_t sinceCheck = 0;
+    std::optional<Conflict> always; std::vector<std::pair<std::wstring, FILETIME>> dates; archive_entry* e; uint64_t sinceCheck = 0;
     auto room = [&] { ULARGE_INTEGER f{}; return !GetDiskFreeSpaceExW(toFolder.c_str(), &f, nullptr, nullptr) || f.QuadPart > o.keepFree; };
+    auto finished = [&](uint64_t bytes) { std::scoped_lock l(rm); ++r.files; ++p.files; r.bytes += bytes; }; std::unordered_set<std::wstring> seen;
+    std::optional<Writers> writers; writers.emplace(mark, stop, [&](const Writers::Job& j, std::optional<Error> failed) { if (failed) bad(j.shown, std::move(*failed)); else finished(j.data.size()); });
     for (int h; !stop && (h = archive_read_next_header(a->get(), &e)) != ARCHIVE_EOF;) {
         if (h < ARCHIVE_WARN) { bad(file, problem(a->get(), L"This archive is damaged")); break; }
         auto raw = entryName(e), shown = raw; std::ranges::replace(shown, L'/', L'\\'); while (!shown.empty() && shown.back() == L'\\') shown.pop_back();
@@ -69,6 +112,7 @@ CopyResult extractArchive(const std::wstring& file, const std::wstring& toFolder
         auto type = archive_entry_filetype(e); auto safe = safeEntryPath(shown);
         if (!safe) { bad(raw, {0, L"The archive wants to write outside the folder or uses a forbidden name, so this was left out"}); continue; }
         auto to = join(toFolder, *safe); FILETIME when = toFileTime(archive_entry_mtime(e)); bool dated = archive_entry_mtime_is_set(e);
+        for (auto d = type == AE_IFDIR ? to : parentOf(to); isInside(d, toFolder) && !iequals(d, toFolder); d = parentOf(d)) if (seen.contains(lower(d))) writers->drain();   // a file may still be on its way to the name of this folder
         if (type == AE_IFDIR) { if (auto m = makeFolders(to); !m) bad(raw, m.error()); else if (dated) dates.emplace_back(to, when); continue; }
         if (type != AE_IFREG || archive_entry_hardlink_w(e)) { bad(raw, {0, L"Links inside archives are left out for safety"}); continue; }
         if (archive_entry_is_data_encrypted(e)) { bad(raw, {0, L"This file is protected with a password, which WinCore cannot open"}); continue; }
@@ -76,35 +120,33 @@ CopyResult extractArchive(const std::wstring& file, const std::wstring& toFolder
         bool through = false; for (auto d = parentOf(to); isInside(d, toFolder) && !iequals(d, toFolder); d = parentOf(d)) { DWORD at = GetFileAttributesW(longPath(d).c_str()); if (at != INVALID_FILE_ATTRIBUTES && (at & FILE_ATTRIBUTE_REPARSE_POINT)) through = true; }
         if (through) { bad(raw, {0, L"The way there goes through a link, so this was left out"}); continue; }
         if (auto m = makeFolders(parentOf(to)); !m) { bad(raw, m.error()); continue; }
-        bool replace = false;
+        bool replace = false; if (!seen.insert(lower(to)).second) writers->drain();   // the same name twice in one archive
         if (exists(to)) {
+            writers->drain();
             bool all = false; Conflict c = isFolder(to) ? Conflict::Skip : always ? *always : o.ask ? o.ask(join(file, shown), to, all) : Conflict::Skip;
             if (all) always = c;
             if (c == Conflict::Stop) { r.cancelled = true; break; }
             if (c == Conflict::Skip) { ++r.skipped; ++p.files; continue; }
             if (c == Conflict::KeepBoth) to = freeName(to); else replace = true;
         }
-        p.setCurrent(shown); auto tmp = join(parentOf(to), std::format(L".~wincore-{}-x{}.part", GetCurrentProcessId(), ++serial)); uint64_t got = 0; bool good = true;
-        {
-            Handle f(CreateFileW(longPath(tmp).c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr));
-            if (!f) { bad(raw, {GetLastError(), L"Could not be written"}); continue; }
-            const void* b; size_t n; la_int64_t at;
-            for (int d; (d = archive_read_data_block(a->get(), &b, &n, &at)) != ARCHIVE_EOF;) {
-                if (d < ARCHIVE_WARN) { bad(raw, problem(a->get(), L"This file is damaged inside the archive")); good = false; break; }
-                if ((sinceCheck += n) > (64ull << 20) || got == 0) { sinceCheck = 0; if (!room()) { bad(raw, {ERROR_DISK_FULL, L"The drive is almost full, so extracting stopped"}); good = false; r.cancelled = true; break; } }
-                LARGE_INTEGER pos; pos.QuadPart = at; DWORD w = 0; bool okWrite = (uint64_t)at == got || SetFilePointerEx(f.get(), pos, nullptr, FILE_BEGIN);
-                for (size_t k = 0; okWrite && k < n; k += w) okWrite = WriteFile(f.get(), (const char*)b + k, (DWORD)std::min<size_t>(n - k, 1 << 24), &w, nullptr) && w;
-                if (!okWrite) { bad(raw, {GetLastError(), L"Could not be written"}); good = false; break; }
-                got = (uint64_t)at + n; p.bytes += n;
-                if (stop) { good = false; break; }
-            }
-            if (good && dated) SetFileTime(f.get(), nullptr, nullptr, &when);
+        p.setCurrent(shown); std::optional<FILETIME> date; if (dated) date = when; std::wstring tmp; Handle f; std::string small_; uint64_t got = 0; bool good = true;
+        auto put = [&](const char* d, size_t n) { DWORD w = 0; for (size_t k = 0; k < n; k += w) if (!WriteFile(f.get(), d + k, (DWORD)std::min<size_t>(n - k, 1 << 24), &w, nullptr) || !w) return false; return true; };
+        auto toDisk = [&] { tmp = partName(to); f.reset(CreateFileW(longPath(tmp).c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr)); if (!f) tmp.clear(); return f && put(small_.data(), small_.size()); };
+        const void* b; size_t n; la_int64_t at;
+        for (int d; good && (d = archive_read_data_block(a->get(), &b, &n, &at)) != ARCHIVE_EOF;) {
+            if (d < ARCHIVE_WARN) { bad(raw, problem(a->get(), L"This file is damaged inside the archive")); good = false; break; }
+            if ((sinceCheck += n) > (64ull << 20) || got == 0) { sinceCheck = 0; if (!room()) { bad(raw, {ERROR_DISK_FULL, L"The drive is almost full, so extracting stopped"}); good = false; r.cancelled = true; break; } }
+            if (!f && (uint64_t)at + n <= Writers::kSmall) { small_.resize((size_t)at, 0); small_.append((const char*)b, n); }   // gaps in sparse files are zeros
+            else { LARGE_INTEGER pos; pos.QuadPart = at; if ((!f && !toDisk()) || !SetFilePointerEx(f.get(), pos, nullptr, FILE_BEGIN) || !put((const char*)b, n)) { bad(raw, {GetLastError(), L"Could not be written"}); good = false; break; } }
+            got = (uint64_t)at + n; p.bytes += n; if (stop) good = false;
         }
-        if (good && !mark.empty()) { Handle z(CreateFileW((longPath(tmp) + L":Zone.Identifier").c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr)); DWORD w; if (z) WriteFile(z.get(), mark.data(), (DWORD)mark.size(), &w, nullptr); if (dated) { Handle f(CreateFileW(longPath(tmp).c_str(), FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr)); if (f) SetFileTime(f.get(), nullptr, nullptr, &when); } }
-        if (good && !MoveFileExW(longPath(tmp).c_str(), longPath(to).c_str(), replace ? MOVEFILE_REPLACE_EXISTING : 0)) { bad(raw, {GetLastError(), L"Could not be given its name"}); good = false; }
-        if (!good) { DeleteFileW(longPath(tmp).c_str()); if (r.cancelled) break; continue; }
-        ++r.files; ++p.files; r.bytes += got;
+        if (good && !f && !replace) { writers->add({to, raw, std::move(small_), date}); continue; }
+        if (good && !f && !toDisk()) { bad(raw, {GetLastError(), L"Could not be written"}); good = false; }
+        f.reset(); if (good) if (auto e2 = settle(tmp, to, replace, mark, date)) { bad(raw, std::move(*e2)); good = false; }
+        if (good) { finished(got); continue; }
+        if (!tmp.empty()) DeleteFileW(longPath(tmp).c_str()); if (r.cancelled || stop) break;
     }
+    writers->drain(); writers.reset();
     for (size_t i = dates.size(); i-- > 0;) { Handle f(CreateFileW(longPath(dates[i].first).c_str(), FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr)); if (f) SetFileTime(f.get(), nullptr, nullptr, &dates[i].second); }
     if (stop) r.cancelled = true;
     logInfo(L"Extract: {} files, {}, {} skipped, {} left out{}", r.files, formatBytes(r.bytes), r.skipped, r.failed.size(), r.cancelled ? L", stopped" : L"");

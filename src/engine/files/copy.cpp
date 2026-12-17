@@ -48,7 +48,7 @@ class Copier {
         if (!to) { p_.bytes += j.size; ++p_.files; return; }
         p_.setCurrent(j.from);
         static std::atomic<uint32_t> n{0}; auto tmp = longPath(join(parentOf(*to), std::format(L".~wincore-{}-{}.part", GetCurrentProcessId(), ++n)));
-        Track t{this}; DWORD flags = COPY_FILE_COPY_SYMLINK | COPY_FILE_FAIL_IF_EXISTS | (j.size > (512ull << 20) ? COPY_FILE_NO_BUFFERING : 0);
+        Track t{this}; DWORD flags = COPY_FILE_COPY_SYMLINK | COPY_FILE_FAIL_IF_EXISTS | (j.size > (4ull << 30) ? COPY_FILE_NO_BUFFERING : 0);   // very big files would push everything else out of the memory cache
         if (!CopyFileExW(longPath(j.from).c_str(), tmp.c_str(), tick, &t, nullptr, flags)) {
             DWORD e = GetLastError(); SetFileAttributesW(tmp.c_str(), FILE_ATTRIBUTE_NORMAL); DeleteFileW(tmp.c_str());
             if (e == ERROR_REQUEST_ABORTED && stopped()) return;

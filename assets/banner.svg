@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" role="img" aria-label="WinCore">
+  <style>
+    .accent { fill: #F47230; } .accent-line { stroke: #F47230; }
+    .second { fill: #5BA3F5; } .second-line { stroke: #5BA3F5; }
+    .name { font: 700 76px "Segoe UI", system-ui, -apple-system, Helvetica, Arial, sans-serif; fill: #F4F7FB; letter-spacing: -2px; }
+    .tag { font: 400 27px "Segoe UI", system-ui, -apple-system, Helvetica, Arial, sans-serif; fill: #AEBBD0; }
+    .flow { stroke-dasharray: 10 12; animation: flow 1.6s linear infinite; }
+    @keyframes flow { to { stroke-dashoffset: -44; } }
+    @media (prefers-reduced-motion: reduce) { .flow { animation: none; } }
+  </style>
+  <defs>
+    <pattern id="dots" width="26" height="26" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.4" fill="#25344F"/></pattern>
+    <clipPath id="card"><rect width="1200" height="320" rx="20"/></clipPath>
+  </defs>
+  <rect width="1200" height="320" rx="20" fill="#111A2B"/>
+  <rect x="800" width="400" height="320" fill="url(#dots)" clip-path="url(#card)"/>
+  <text class="name" x="70" y="164">WinCore</text>
+  <text class="tag" x="74" y="216">Improve Windows without breaking Windows</text>
+  <!-- a desktop: an extra bar on top, a disk map, a live chart, and Windows' own taskbar left alone at the bottom -->
+  <g id="motif" fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="840" y="54" width="296" height="212" rx="14" fill="#17233A" stroke="#33476B"/>
+    <rect x="856" y="70" width="264" height="22" rx="7" fill="#223353" stroke="none"/>
+    <g class="second" stroke="none"><rect x="863" y="76" width="10" height="10" rx="3"/><rect x="880" y="76" width="10" height="10" rx="3"/><rect x="897" y="76" width="10" height="10" rx="3"/></g>
+    <g stroke="none"><rect class="second" x="856" y="106" width="70" height="114" rx="6"/><rect x="932" y="106" width="50" height="60" rx="6" fill="#3B6FB5"/><rect class="accent" x="932" y="172" width="22" height="48" rx="6"/><rect x="960" y="172" width="22" height="48" rx="6" fill="#2C4E80"/></g>
+    <path d="M1000 220 H1120" stroke="#33476B" stroke-width="3"/>
+    <path class="second-line flow" d="M1000 198 L1018 182 L1034 190 L1052 140 L1070 168 L1088 126 L1104 150 L1120 116"/>
+    <rect x="856" y="236" width="264" height="16" rx="5" fill="#223353" stroke="none"/><rect x="962" y="240" width="8" height="8" rx="2" fill="#7E8FAD" stroke="none"/><rect x="976" y="240" width="8" height="8" rx="2" fill="#7E8FAD" stroke="none"/><rect x="990" y="240" width="8" height="8" rx="2" fill="#7E8FAD" stroke="none"/><rect x="1004" y="240" width="8" height="8" rx="2" fill="#7E8FAD" stroke="none"/>
+  </g>
+</svg>

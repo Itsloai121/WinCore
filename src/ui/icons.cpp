@@ -22,7 +22,12 @@ const Icons::Loaded& Icons::type(const std::wstring& path, bool folder) {
     return get({(own ? L"f" + path : L"t" + ext), own ? path : folder ? L"folder" : L"file." + ext, own ? 1 : 0, 0, folder});
 }
 HICON Icons::file(const std::wstring& p, bool folder) { return type(p, folder).icon; }
-int Icons::systemIndex(const std::wstring& p, bool folder) { return type(p, folder).index; }
+int Icons::systemIndex(const std::wstring& p, bool folder) {
+    if (int k = type(p, folder).index; k >= 0) return k;
+    // The first icon of its kind can take Windows seconds. Until then: a plain page or folder, as in Explorer. Asking for these needs no file.
+    static const auto plain = [](bool f) { SHFILEINFOW s{}; return SHGetFileInfoW(f ? L"folder" : L"file", f ? FILE_ATTRIBUTE_DIRECTORY : FILE_ATTRIBUTE_NORMAL, &s, sizeof s, SHGFI_SYSICONINDEX | SHGFI_USEFILEATTRIBUTES | SHGFI_SMALLICON) ? s.iIcon : -1; };
+    static const int page = plain(false), box = plain(true); return folder ? box : page;
+}
 int Icons::placeIndex(const std::wstring& p) { return get({L"l" + p, p.empty() ? L"::{20D04FE0-3AEA-1069-A2D8-08002B30309D}" : p, 4, 0, true}).index; }
 HBITMAP Icons::app(const std::wstring& id, int px) { return get({L"a" + std::to_wstring(px) + id, id.size() > 2 && id[1] == L':' ? id : L"shell:AppsFolder\\" + id, 2, px}).bitmap; }
 HBITMAP Icons::thumbnail(const std::wstring& p, int px) { return get({L"p" + std::to_wstring(px) + p, p, 3, px}).bitmap; }

@@ -45,7 +45,7 @@ class FilesWindow : public ui::Window {
     files::Details details_; std::wstring detailsFor_; uint64_t detailTicket_ = 0;
     std::deque<std::shared_ptr<Task>> tasks_; std::jthread worker_; files::FolderWatch watch_; DropTarget* drop_ = nullptr;
     HWND back_{}, ahead_{}, up_{}, reload_{}, address_{}, search_{}, everywhere_{}, menu_{}, commands_[8]{}, sideList_{}, list_{}, text_{}, cancel_{}, add_{}, close_{};
-    bool hidden_ = false, preview_ = true, pin_ = false; std::unique_ptr<ui::Icons> icons_; std::wstring firstSearch_;
+    bool hidden_ = false, preview_ = true, pin_ = false; int typeWidth_ = 0; std::unique_ptr<ui::Icons> icons_; std::wstring firstSearch_;
 public:
     FilesWindow(std::wstring start, std::wstring select, std::wstring search, bool pin) : wantSelected_(std::move(select)), pin_(pin), firstSearch_(std::move(search)) { if (!start.empty()) tabs_.push_back({{start}}); }
     ~FilesWindow() override {
@@ -319,7 +319,7 @@ private:
         place(back_, {10, 44, 32, 32}); place(ahead_, {44, 44, 32, 32}); place(up_, {78, 44, 32, 32}); place(reload_, {112, 44, 32, 32});
         float sw = std::clamp(c.w * .22f, 160.f, 280.f), sx = c.w - 10 - 34 - 130 - sw; place(address_, {158, 51, sx - 158 - 18, 20}); place(search_, {sx, 51, sw - 10, 20}); place(everywhere_, {sx + sw + 8, 46, 118, 28}); place(menu_, {c.w - 42, 44, 32, 32});
         static const float widths[] = {110, 80, 70, 80, 94, 84, 90, 108}; float x = 10; for (int i = 0; i < 8; ++i) { place(commands_[i], {x, 84, widths[i], 28}); x += widths[i] + 6; }
-        float b = bottom(); place(sideList_, {8, kTop, kSide - 12, b - kTop}); place(list_, {kSide, kTop, previewX() - kSide - 8, b - kTop}); stretchColumn(list_, 0, 160); stretchColumn(sideList_, 0, 100);
+        float b = bottom(); place(sideList_, {8, kTop, kSide - 12, b - kTop}); place(list_, {kSide, kTop, previewX() - kSide - 8, b - kTop}); fitColumns(); stretchColumn(sideList_, 0, 100);
         float ty = kTop + 250 + 20.f * (float)std::min<size_t>(details_.facts.size(), 8); place(text_, {previewX() + 12, ty, kPreview - 24, std::max(0.f, b - ty - 8)});
         place(cancel_, {c.w - 106, b + 10, 96, 32}); show(cancel_, !tasks_.empty());
     }
@@ -397,6 +397,12 @@ private:
             case AddTab: addTab(here()); break; case CloseTab: closeTab(tab_); break;
         }
     }
+    // In a narrow window the type gives way first, because the ending of the name says nearly the same. typeWidth_: what it gets back later.
+    void fitColumns() {
+        RECT r; GetClientRect(list_, &r); int others = ListView_GetColumnWidth(list_, 1) + ListView_GetColumnWidth(list_, 3) + px(130 + 20), now = ListView_GetColumnWidth(list_, 2), room = std::max(0, (int)r.right - others); room = room < px(76) ? 0 : room;
+        if (now > room) { if (!typeWidth_) typeWidth_ = now; ListView_SetColumnWidth(list_, 2, room); } else if (typeWidth_ && now < typeWidth_) { ListView_SetColumnWidth(list_, 2, std::min(room, typeWidth_)); if (room >= typeWidth_) typeWidth_ = 0; }
+        stretchColumn(list_, 0, 120);
+    }
     bool key(UINT vk) override {
         HWND f = GetFocus(); bool ctrl = GetKeyState(VK_CONTROL) < 0, shift = GetKeyState(VK_SHIFT) < 0, alt = GetKeyState(VK_MENU) < 0, inList = f == list_;
         if (ListView_GetEditControl(list_)) return false;
@@ -417,7 +423,7 @@ private:
     LRESULT handle(UINT m, WPARAM w, LPARAM l) override {
         switch (m) {
             case WM_TIMER: if (w == 1) repaint(); else { KillTimer(h_, w); if (w == 2) changed(); if (w == 3) selectionChanged(); } return 0;
-            case WM_GETMINMAXINFO: reinterpret_cast<MINMAXINFO*>(l)->ptMinTrackSize = {px(860), px(480)}; return 0;
+            case WM_GETMINMAXINFO: reinterpret_cast<MINMAXINFO*>(l)->ptMinTrackSize = {px(884), px(480)}; return 0;
             case WM_XBUTTONUP: command(GET_XBUTTON_WPARAM(w) == XBUTTON1 ? Back : Ahead, 0, nullptr); return TRUE;
             case WM_DEVICECHANGE: loadPlaces(); if (here().home()) load(); return TRUE;
             case WM_CLOSE:

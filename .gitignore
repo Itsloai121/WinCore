@@ -2,7 +2,5 @@
 /build/
 /dist/
 *.user
-/.claude/
-CLAUDE.md
 *.pem
 *.key
