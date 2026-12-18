@@ -63,7 +63,7 @@ written down with its old value *before* it is made, so one button brings the pl
 |---|---|
 | Windows 10 (1809 or newer) or Windows 11, 64-bit | WinCore checks this itself and says so if it does not fit |
 | Visual Studio 2022 or its Build Tools, with "Desktop development with C++" | Only to build it. The finished programs need nothing else |
-| Internet once, about 66 MB | The build script fetches CMake and three libraries and checks their SHA-256. Later builds work offline |
+| Internet once, about 66 MB | Only to build it. The build script fetches CMake and three libraries and checks their SHA-256. Later builds work offline |
 
 No administrator rights are needed, neither for building nor for using.
 
@@ -73,7 +73,28 @@ No administrator rights are needed, neither for building nor for using.
 > You may download, install and use WinCore for personal, non-commercial purposes. It is not open source: without written
 > permission from the author you may not change, share or sell it. The exact terms are in the [LICENSE](LICENSE).
 
-**1. Get it.** Open PowerShell and run this, or use the green "Code" button → "Download ZIP" and unpack it:
+#### The easy way: download it
+
+**1.** Get `WinCore-0.1.0-x64.zip` from the **[latest release](https://github.com/Itsloai121/WinCore/releases/latest)**.
+
+**2.** Check that your copy is genuine. Open PowerShell in your Downloads folder and run:
+
+```powershell
+Get-FileHash .\WinCore-0.1.0-x64.zip
+```
+
+The long number must be the same as the one for this file in `SHA256SUMS.txt` on the release page (capital letters do not
+matter). If it is different, delete the file.
+
+**3.** Right-click the ZIP → "Extract All…", then open **Install WinCore** in the new folder. You should see:
+
+```text
+Install WinCore 0.1.0 in C:\Users\you\AppData\Local\Programs\WinCore for you only? Type yes to go on:
+```
+
+#### The other way: build it yourself
+
+**1. Get the source code.** Open PowerShell and run this, or use the green "Code" button → "Download ZIP" and unpack it:
 
 ```powershell
 git clone https://github.com/Itsloai121/WinCore.git
@@ -103,13 +124,7 @@ build\bin\Release\wincore.exe
 powershell -ExecutionPolicy Bypass -File scripts\install.ps1
 ```
 
-You should see:
-
-```text
-Install WinCore 0.1.0 in C:\Users\you\AppData\Local\Programs\WinCore for you only? Type yes to go on:
-```
-
-Somebody gave you the ready `WinCore-0.1.0-x64.zip`? Unpack it and open "Install WinCore".
+It asks you the same question as above before it installs anything.
 
 ### Use it
 
